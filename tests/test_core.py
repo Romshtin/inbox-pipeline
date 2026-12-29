@@ -304,3 +304,20 @@ def test_unknown_policy_in_base_goes_to_manual() -> None:
 
     assert result["needs_manual"] is True
     assert "полис не найден в базе" in result["manual_reasons"]
+
+
+def test_empty_reply_gets_fallback_and_manual_flag() -> None:
+    classification = Classification(
+        type=TicketType.POLICY, confidence=0.95, summary="продление"
+    )
+    result = finalize(
+        _payload(
+            classification,
+            PolicyFields(policy_number="ПГ-330915", request="продлить", question="как?"),
+            reply="   ",
+        )
+    )
+
+    assert result["reply"].startswith("Здравствуйте!")
+    assert result["needs_manual"] is True
+    assert "пустой ответ" in " ".join(result["manual_reasons"])

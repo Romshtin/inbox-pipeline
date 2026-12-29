@@ -15,3 +15,4 @@ data/kb.faiss
 data/kb_chunks.json
 out/*.json
 out/*.jsonl
+docs/eval35_rag.txt

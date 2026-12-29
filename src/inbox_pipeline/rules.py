@@ -72,6 +72,16 @@ def finalize(payload: dict) -> dict:
     if classification.type == TicketType.OTHER:
         reasons.append("тип обращения не распознан")
 
+    reply = str(payload.get("reply") or "").strip()
+    if not reply:
+        # Модель иногда возвращает пустой ответ (лимит токенов, сбой сервера).
+        # Пустой черновик хуже шаблонного: человеку всё равно, но клиенту — нет.
+        reply = (
+            "Здравствуйте! Ваше обращение принято. Специалист проверит данные "
+            "и свяжется с вами."
+        )
+        reasons.append("модель вернула пустой ответ")
+
     return {
         "source": payload["source"],
         "dedupe_key": payload["dedupe_key"],
@@ -79,7 +89,7 @@ def finalize(payload: dict) -> dict:
         "confidence": classification.confidence,
         "summary": classification.summary,
         "fields": fields.model_dump(),
-        "reply": str(payload["reply"]).strip(),
+        "reply": reply,
         "needs_manual": bool(reasons),
         "manual_reasons": reasons,
     }
