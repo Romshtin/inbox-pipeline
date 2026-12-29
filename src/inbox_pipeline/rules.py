@@ -8,8 +8,16 @@
 
 from __future__ import annotations
 
+import re
+
 from .config import settings
 from .models import Classification, TicketType
+
+REQUISITES_RX = re.compile(
+    r"нов(ые|ых) реквизит|смен(ить|а) реквизит|друг(ой|ие) счёт|"
+    r"друг(ая|ую) карт|изменить счёт",
+    re.IGNORECASE,
+)
 
 _POLICY_REQUIRED_TYPES = {
     TicketType.CLAIM,
@@ -64,6 +72,10 @@ def finalize(payload: dict) -> dict:
     if attachments:
         # Содержимое файлов не проверяем автоматически: это работа человека.
         reasons.append(f"вложения требуют проверки: {len(attachments)} шт.")
+
+    if REQUISITES_RX.search(str(payload.get("text") or "")):
+        # Смена реквизитов — только после проверки личности, не автоответом.
+        reasons.append("изменение реквизитов — только через проверку личности")
 
     if classification.type == TicketType.CLAIM:
         amount = getattr(fields, "damage_amount_rub", None) or 0

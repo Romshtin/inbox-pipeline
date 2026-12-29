@@ -441,6 +441,22 @@ def test_attachments_go_to_manual() -> None:
     assert "вложения" in " ".join(result["manual_reasons"])
 
 
+def test_requisites_change_goes_to_manual() -> None:
+    classification = Classification(
+        type=TicketType.POLICY, confidence=0.95, summary="реквизиты"
+    )
+    payload = _payload(
+        classification,
+        PolicyFields(policy_number="ПГ-330915", request="выплата", question="куда?"),
+    )
+    payload["text"] = "Прошу перевести выплату на новые реквизиты"
+
+    result = finalize(payload)
+
+    assert result["needs_manual"] is True
+    assert "реквизит" in " ".join(result["manual_reasons"])
+
+
 def test_empty_reply_gets_fallback_and_manual_flag() -> None:
     classification = Classification(
         type=TicketType.POLICY, confidence=0.95, summary="продление"
