@@ -26,6 +26,7 @@ from langchain_core.runnables import (
 )
 from pydantic import BaseModel
 
+from .facts import lookup_facts
 from .llm import build_llm, with_schema
 from .models import (
     ClaimFields,
@@ -36,6 +37,7 @@ from .models import (
     StatusFields,
     TicketType,
 )
+from .retrieval import get_kb
 from .rules import finalize
 
 # ---------------------------------------------------------------------------
@@ -79,17 +81,23 @@ COMPLAINT_SYSTEM = """Извлеки данные из жалобы клиент
 REPLY_SYSTEM = """Ты — оператор страховой компании «ПолисГарант».
 Напиши короткий вежливый ответ клиенту на русском: 2–4 предложения.
 
-- Заявление (claim): подтверди приём и перечисли, каких документов не хватает,
-  если список документов пуст или явно неполный. Упоминай только те документы,
-  которые есть или которых действительно не хватает по типу события; не
-  придумывай подробностей дела, которых нет в письме и полях.
-- Статус или вопрос по полису: ответь по существу на основании извлечённых полей.
-  Не сообщай о «недостающих документах», если в полях об этом ничего нет.
-- Жалоба: извинись и сообщи, что обращение передано руководителю отдела
-  урегулирования убытков.
-- Не по теме: коротко скажи, что не можем помочь по этому вопросу.
+Тебе даны два источника:
+- КОНТЕКСТ — выдержки из правил страхования с указанием файла и раздела;
+- ФАКТЫ — данные из базы: полис, клиент, заявления, суммы.
 
-Не обещай суммы и сроки выплат, которых нет в данных.
+Правила:
+- опирайся только на КОНТЕКСТ и ФАКТЫ, не выдумывай;
+- статусы и суммы бери из ФАКТОВ дословно; если в ФАКТАХ данных нет —
+  скажи, что вопрос передан специалисту, и не догадывайся;
+- при ссылке на правило называй раздел коротко: «по правилам, раздел
+  "Сроки рассмотрения"»;
+- заявление (claim): подтверди приём и перечисли недостающие документы
+  только по типу события из КОНТЕКСТА; не придумывай подробностей дела;
+- жалоба: извинись и сообщи, что обращение передано руководителю отдела
+  урегулирования убытков;
+- не по теме: коротко скажи, что не можем помочь по этому вопросу.
+
+Не обещай суммы и сроки, которых нет в данных.
 Не упоминай, что ты ИИ или бот."""
 
 # Хвост для запасного, «голого JSON» пути.
@@ -162,9 +170,33 @@ def _is(ticket_type: TicketType):
     return lambda payload: payload["classification"].type == ticket_type
 
 
+def _retrieve(payload: dict) -> list[dict]:
+    """RAG-шаг: ищем в базе знаний куски, релевантные письму и типу."""
+    kb = get_kb()
+    if kb is None:
+        return []
+    return kb.search(f"{payload['classification'].type.value}. {payload['text']}")
+
+
+def _lookup(payload: dict) -> dict:
+    """Точный запрос в базу клиентов по номеру полиса и заявления."""
+    fields = payload["fields"]
+    return lookup_facts(
+        getattr(fields, "policy_number", None),
+        getattr(fields, "claim_number", None),
+    )
+
+
+def _format_context(chunks: list[dict]) -> str:
+    if not chunks:
+        return "нет данных"
+    return "\n\n".join(
+        f"[{chunk['source']} · {chunk['section']}]\n{chunk['text']}" for chunk in chunks
+    )
+
+
 def _reply_step(llm: Runnable) -> Runnable:
-    """Черновик ответа клиенту. Отдельный шаг, чтобы его можно было менять
-    независимо от извлечения полей (тон, шаблон, язык)."""
+    """Черновик ответа клиенту на основе правил (RAG) и данных из базы."""
     prompt = ChatPromptTemplate.from_messages(
         [
             ("system", REPLY_SYSTEM),
@@ -172,7 +204,9 @@ def _reply_step(llm: Runnable) -> Runnable:
                 "human",
                 "Письмо клиента:\n{text}\n\n"
                 "Тип: {ticket_type}\n"
-                "Извлечённые поля: {fields}",
+                "Извлечённые поля: {fields}\n\n"
+                "КОНТЕКСТ (правила):\n{context}\n\n"
+                "ФАКТЫ (база):\n{facts}",
             ),
         ]
     )
@@ -181,6 +215,8 @@ def _reply_step(llm: Runnable) -> Runnable:
         RunnablePassthrough.assign(
             ticket_type=lambda p: p["classification"].type.value,
             fields=lambda p: p["fields"].model_dump_json(ensure_ascii=False),
+            context=lambda p: _format_context(p.get("knowledge") or []),
+            facts=lambda p: json.dumps(p.get("facts") or {}, ensure_ascii=False),
         )
         | prompt
         | llm
@@ -244,6 +280,16 @@ def build_pipeline(llm: Runnable | None = None) -> Runnable:
         )
         | RunnablePassthrough.assign(
             fields=extract.with_config(run_name="extract", metadata={"step": "extract"})
+        )
+        | RunnablePassthrough.assign(
+            knowledge=RunnableLambda(_retrieve).with_config(
+                run_name="retrieve", metadata={"step": "retrieve"}
+            )
+        )
+        | RunnablePassthrough.assign(
+            facts=RunnableLambda(_lookup).with_config(
+                run_name="lookup", metadata={"step": "lookup"}
+            )
         )
         | RunnablePassthrough.assign(
             reply=reply.with_config(run_name="reply", metadata={"step": "reply"})

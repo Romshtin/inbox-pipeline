@@ -15,6 +15,7 @@ dependencies = [
     "langchain>=0.3",
     # Интеграция с локальной Ollama вынесена в отдельный пакет-партнёр.
     "langchain-ollama>=0.2",
+    "faiss-cpu>=1.8",
     "pydantic>=2.7,<3.0",
     "pydantic-settings>=2.2,<3.0",
 ]

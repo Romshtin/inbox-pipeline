@@ -18,6 +18,7 @@ from inbox_pipeline.models import (
     ClaimFields,
     Classification,
     ComplaintFields,
+    PolicyFields,
     StatusFields,
     TicketType,
 )
@@ -237,3 +238,69 @@ def test_estimate_cost() -> None:
     assert estimate_cost(1_000_000, 0, 0.15, 0.60) == pytest.approx(0.15)
     assert estimate_cost(0, 2_000_000, 0.15, 0.60) == pytest.approx(1.20)
     assert estimate_cost(500_000, 250_000, 0.15, 0.60) == pytest.approx(0.075 + 0.15)
+
+
+# --- knowledge base and client facts --------------------------------------
+
+
+def test_chunk_markdown_splits_sections() -> None:
+    from inbox_pipeline.retrieval import chunk_markdown
+
+    text = "# Документ\n\n## Первый раздел\nтекст один\n\n## Второй раздел\nтекст два"
+    chunks = chunk_markdown(text, "doc.md")
+
+    assert [chunk["section"] for chunk in chunks] == ["Первый раздел", "Второй раздел"]
+    assert "текст один" in chunks[0]["text"]
+    assert chunks[0]["source"] == "doc.md"
+
+
+def test_lookup_facts_finds_policy_and_claim(tmp_path: Path) -> None:
+    from inbox_pipeline.facts import connect as facts_connect
+    from inbox_pipeline.facts import lookup_facts
+
+    db = tmp_path / "clients.db"
+    conn = facts_connect(db)
+    conn.execute("INSERT INTO clients VALUES (1, 'Тестовый Клиент', 't@example.com')")
+    conn.execute(
+        "INSERT INTO policies VALUES ('ПГ-000001', 1, 'ОСАГО', 'действует', '2027-01-01')"
+    )
+    conn.execute(
+        "INSERT INTO claims VALUES ('З-00001', 'ПГ-000001', 'на рассмотрении',"
+        " '2026-12-01', 1000, 0)"
+    )
+    conn.commit()
+    conn.close()
+
+    facts = lookup_facts("ПГ-000001", "З-00001", db)
+
+    assert facts["policy"]["client"] == "Тестовый Клиент"
+    assert facts["claim_found"] is True
+    assert facts["claims"][0]["status"] == "на рассмотрении"
+
+
+def test_lookup_facts_unknown_policy(tmp_path: Path) -> None:
+    from inbox_pipeline.facts import connect as facts_connect
+    from inbox_pipeline.facts import lookup_facts
+
+    db = tmp_path / "clients.db"
+    facts_connect(db).close()
+
+    facts = lookup_facts("ПГ-999999", None, db)
+
+    assert facts["policy"] is None
+
+
+def test_unknown_policy_in_base_goes_to_manual() -> None:
+    classification = Classification(
+        type=TicketType.POLICY, confidence=0.95, summary="продление"
+    )
+    payload = _payload(
+        classification,
+        PolicyFields(policy_number="ПГ-999999", request="продлить", question="как?"),
+    )
+    payload["facts"] = {"policy": None, "claims": []}
+
+    result = finalize(payload)
+
+    assert result["needs_manual"] is True
+    assert "полис не найден в базе" in result["manual_reasons"]

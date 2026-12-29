@@ -10,5 +10,8 @@ dist/
 
 # Данные: в репозиторий не кладём
 data/pipeline.db
+data/clients.db
+data/kb.faiss
+data/kb_chunks.json
 out/*.json
 out/*.jsonl

@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     # --- LLM (локальная Ollama) ---
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     OLLAMA_MODEL: str = "qwen2.5:7b"
+    OLLAMA_EMBED_MODEL: str = "bge-m3"
     OLLAMA_TEMPERATURE: float = 0.0  # 0 — для разбора заявлений важна предсказуемость
 
     # Потолок длины ответа. Без него локальная модель может «зациклиться»
@@ -52,6 +53,13 @@ class Settings(BaseSettings):
     # --- Хранилище ---
     DB_PATH: Path = Path("data/pipeline.db")
     TRACE_PATH: Path = Path("out/traces.jsonl")
+
+    # --- База знаний и данные клиентов ---
+    KB_DIR: Path = Path("knowledge")
+    KB_INDEX_PATH: Path = Path("data/kb.faiss")
+    KB_CHUNKS_PATH: Path = Path("data/kb_chunks.json")
+    KB_TOP_K: int = 3
+    CLIENTS_DB_PATH: Path = Path("data/clients.db")
 
 
 settings = Settings()

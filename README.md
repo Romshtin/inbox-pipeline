@@ -3,6 +3,8 @@
 Петпроект: входящее письмо клиента страховой компании
 превращается в **структурированную запись** (тип обращения, номер полиса, поля,
 черновик ответа, решение «автоматически или человеку») и сохраняется в SQLite.
+Перед генерацией ответа пайплайн ищет правила в базе знаний (RAG) и достаёт
+данные по полису и заявлениям из базы клиентов.
 
 Сделан на **LangChain (LCEL)** с локальной моделью Ollama. Домен — страхование:
 заявления о выплате, статусы, вопросы по полису, жалобы.
@@ -37,10 +39,12 @@ flowchart LR
     C -->|policy| D3[extract PolicyFields]
     C -->|complaint| D4[extract ComplaintFields]
     C -->|other| D5[заглушка, без модели]
-    D1 & D2 & D3 & D4 & D5 --> E[draft reply]
-    E --> F[finalize<br/>бизнес-правила]
-    F --> G[(SQLite)]
-    F --> H[ручная проверка]
+    D1 & D2 & D3 & D4 & D5 --> E[retrieve<br/>правила, top-k]
+    E --> F[lookup<br/>полис и заявления]
+    F --> G[draft reply<br/>по фактам и цитатам]
+    G --> H[finalize<br/>правила + эскалация]
+    H --> I[(SQLite)]
+    H --> J[ручная проверка]
 ```
 
 Шаги:
@@ -48,10 +52,31 @@ flowchart LR
 1. **ingest** — читаем `.eml`/`.txt`, склеиваем тему и тело, считаем хеш содержимого.
 2. **classify** — модель определяет тип обращения и уверенность (0–1).
 3. **extract** — ветка по типу: своя Pydantic-схема и свой промпт.
-4. **reply** — черновик ответа клиенту на основе полей.
-5. **finalize** — бизнес-правила: низкая уверенность, нет полиса, ущерб выше
-   лимита, нет даты события, не упомянуты документы, жалоба → ручная проверка.
-6. **store** — запись в SQLite; повторный запуск не создаёт дублей.
+4. **retrieve** — поиск в базе знаний по тексту и типу, top-3 раздела правил.
+5. **lookup** — полис, клиент и заявления из базы клиентов по номеру.
+6. **reply** — черновик ответа по фактам и цитатам из правил.
+7. **finalize** — бизнес-правила: низкая уверенность, нет полиса, полис не
+   найден или не действует, ущерб выше лимита, нет даты события, не упомянуты
+   документы, жалоба → ручная проверка.
+8. **store** — запись в SQLite; повторный запуск не создаёт дублей.
+
+## База знаний и данные клиента
+
+Два источника контекста — два разных механизма:
+
+- **Правила** (`knowledge/*.md`, 9 документов) — нечёткий поиск: нарезка по
+  разделам, эмбеддинги `bge-m3`, FAISS-индекс, top-3 в промпт с указанием
+  файла и раздела.
+- **Данные клиента** (`data/clients.db`) — точные запросы по номеру полиса:
+  статус, клиент, заявления, суммы. Их достаёт код, а не модель.
+
+Подготовка демо-данных:
+
+```powershell
+python scripts/seed_clients.py    # база клиентов: 7 клиентов, 7 полисов, 3 заявления
+python scripts/build_index.py     # индекс базы знаний (нужна Ollama с bge-m3)
+python scripts/query_kb.py "какие документы нужны при пожаре"
+```
 
 ## Где здесь LangChain, а где обычный Python
 
@@ -62,8 +87,9 @@ flowchart LR
 | `with_structured_output(Схема)` — типизированный ответ | запись в SQLite (`store.py`) |
 | `RunnableBranch` — ветвление по типу | CLI (`cli.py`) |
 | `RunnablePassthrough.assign` — накопление результата | eval-счёт (`evals/score.py`) |
-| `StrOutputParser`, `JsonOutputParser` — парсинг ответа | |
-| `.with_fallbacks([...])` — запасной путь | |
+| `StrOutputParser`, `JsonOutputParser` — парсинг ответа | поиск по FAISS (`retrieval.py`) |
+| `.with_fallbacks([...])` — запасной путь | SQL по ключу (`facts.py`) |
+| `RunnableLambda` для шагов `retrieve` и `lookup` | сборка индекса (`scripts/`) |
 
 Главный принцип: **фреймворк нужен только там, где есть модель**;
 парсинг, правила и хранение — обычный код, который легко тестировать.
@@ -101,6 +127,9 @@ py -m venv .venv
 .venv\Scripts\activate
 pip install -e ".[dev]"
 copy .env.example .env
+
+python scripts/seed_clients.py     # демо-база клиентов
+python scripts/build_index.py      # индекс базы знаний (нужна Ollama с bge-m3)
 
 ollama pull qwen2.5:7b     # если модели ещё нет
 python -m inbox_pipeline process inbox
@@ -172,13 +201,17 @@ Golden set — `evals/cases.jsonl`. Метрики намеренно разны
 ```
 src/inbox_pipeline/
 ├── ingest.py    # файл → текст + dedupe_key
-├── llm.py       # ChatOllama
-├── chain.py     # LCEL: classify → branch → extract → reply → finalize
+├── llm.py       # ChatOllama / ChatOpenAI
+├── chain.py     # LCEL: classify → extract → retrieve → lookup → reply → finalize
 ├── models.py    # Pydantic-схемы обращений
+├── retrieval.py # нарезка, эмбеддинги, FAISS, поиск
+├── facts.py     # SQLite: полис, клиент, заявления
 ├── rules.py     # бизнес-правила «когда человеку»
 ├── store.py     # SQLite + дедупликация
 ├── tracing.py   # callbacks → out/traces.jsonl
 └── cli.py       # командная строка
+knowledge/       # правила страхования (9 документов)
+scripts/         # seed_clients, build_index, query_kb
 evals/           # golden set + score.py
 tests/           # юнит-тесты без Ollama
 inbox/           # примеры входящих писем
