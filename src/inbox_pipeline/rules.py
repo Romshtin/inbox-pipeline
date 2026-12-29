@@ -36,22 +36,34 @@ def finalize(payload: dict) -> dict:
             f"< {settings.CONFIDENCE_THRESHOLD})"
         )
 
+    facts = payload.get("facts") or {}
+    policy_number = getattr(fields, "policy_number", None)
+    matched_by_email = facts.get("matched_by") == "email"
+
     if (
         classification.type in _POLICY_REQUIRED_TYPES
-        and not getattr(fields, "policy_number", None)
+        and not policy_number
+        and not matched_by_email
     ):
         reasons.append("не найден номер полиса")
 
-    # Сверка с базой клиентов: полис должен существовать и действовать.
-    facts = payload.get("facts")
-    if facts is not None and getattr(fields, "policy_number", None):
+    if facts:
         policy = facts.get("policy")
-        if policy is None:
+        if policy_number and policy is None:
             reasons.append("полис не найден в базе")
-        elif policy.get("status") != "действует":
+        elif policy is None and not policy_number and not matched_by_email:
+            reasons.append("клиент не идентифицирован")
+        if policy and policy.get("status") != "действует":
             reasons.append(f"полис в статусе «{policy.get('status')}»")
+        if facts.get("policy_number_mismatch"):
+            reasons.append("номер полиса в письме не совпал с базой")
         if facts.get("claim_requested") and not facts.get("claim_found"):
             reasons.append("заявление не найдено в базе")
+
+    attachments = payload.get("attachments") or []
+    if attachments:
+        # Содержимое файлов не проверяем автоматически: это работа человека.
+        reasons.append(f"вложения требуют проверки: {len(attachments)} шт.")
 
     if classification.type == TicketType.CLAIM:
         amount = getattr(fields, "damage_amount_rub", None) or 0

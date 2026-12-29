@@ -1,14 +1,55 @@
 From: Сергей Кузнецов <s.kuznetsov@example.com>
 To: claims@polisgarant.example
-Subject: Заявление о выплате по ОСАГО — ДТП 12.12.2026
-Date: Mon, 15 Dec 2026 10:22:00 +0300
+Subject: Дополнение к обращению — европротокол и фото
+Date: Mon, 29 Dec 2026 10:22:00 +0300
 MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="==BOUNDARY=="
+
+--==BOUNDARY==
 Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 8bit
 
 Добрый день!
 
-12.12.2026 попал в ДТП на Ленинградском шоссе: въехал в меня автомобиль при перестроении. Полис ОСАГО ПГ-104573. Ущерб по предварительной оценке 85 000 рублей. Европротокол и фотографии повреждений прилагаю.
+По вашей просьбе досылаю европротокол и фотографии повреждений по ДТП. Сумма ущерба по оценке — 85 000 рублей.
 
-Прошу перечислить выплату на карту.
+Жду ответа.
 
 Сергей Кузнецов
+
+--==BOUNDARY==
+Content-Type: application/pdf; name="europrotokol.pdf"
+Content-Disposition: attachment; filename="europrotokol.pdf"
+Content-Transfer-Encoding: base64
+
+JVBERi0xLjQKJcfsj6IKMSAwIG9iago8PC9UeXBlIC9DYXRhbG9nPj4KZW5kb2JqCnRyYWlsZXIK
+
+--==BOUNDARY==
+Content-Type: image/jpeg; name="photo_1.jpg"
+Content-Disposition: attachment; filename="photo_1.jpg"
+Content-Transfer-Encoding: base64
+
+/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0a
+
+--==BOUNDARY==
+Content-Type: image/jpeg; name="photo_2.jpg"
+Content-Disposition: attachment; filename="photo_2.jpg"
+Content-Transfer-Encoding: base64
+
+/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0a
+
+--==BOUNDARY==
+Content-Type: image/jpeg; name="photo_3.jpg"
+Content-Disposition: attachment; filename="photo_3.jpg"
+Content-Transfer-Encoding: base64
+
+/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0a
+
+--==BOUNDARY==
+Content-Type: image/jpeg; name="photo_4.jpg"
+Content-Disposition: attachment; filename="photo_4.jpg"
+Content-Transfer-Encoding: base64
+
+/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0a
+
+--==BOUNDARY==--

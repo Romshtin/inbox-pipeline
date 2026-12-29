@@ -5,13 +5,13 @@
 <title>Как формируется ответ</title>
 <style>
   :root {
-    --page: #e7e4dc;
+    --page: #9fd3e0;
     --card: #ffffff;
     --accent: #f2c94c;
-    --ink: #1c1c1a;
-    --muted: #5a574d;
-    --line: #ded9cb;
-    --arrow: #8f8b7f;
+    --ink: #142126;
+    --muted: #41565d;
+    --line: #d7e7ec;
+    --arrow: #5f7a82;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; background: var(--page); }
@@ -49,10 +49,11 @@
     background: var(--card); border: 1px solid var(--line);
   }
   .doc-name { font-size: 27px; font-weight: 700; color: var(--ink); }
-  .doc-kind { font-size: 20px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 
   .facts { margin: 0; padding: 0; list-style: none; }
   .facts li { font-size: 28px; line-height: 1.45; margin-bottom: 18px; padding-left: 30px; position: relative; }
+  .attach { display: flex; align-items: center; gap: 12px; margin-top: 24px; font-size: 24px; color: var(--muted); flex-wrap: wrap; }
+  .attach span { border: 1px solid var(--line); border-radius: 10px; padding: 8px 16px; color: var(--ink); font-weight: 600; }
   .facts li::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--muted); position: absolute; left: 0; top: 14px; }
   .facts b { font-weight: 700; }
 
@@ -79,9 +80,9 @@
 
   <section class="card letter">
     <div class="label">1 · Письмо клиента</div>
-    <p class="text">Добрый день! 12.12.2026 попал в ДТП на Ленинградском шоссе: в меня въехал автомобиль, когда я перестраивался.
-    Полис ОСАГО ПГ-104573. Ущерб по предварительной оценке 85 000 рублей. Европротокол и фотографии повреждений прилагаю.
-    Прошу перечислить выплату на карту.</p>
+    <p class="text">Добрый день! По вашей просьбе досылаю европротокол и фотографии повреждений по ДТП.
+    Сумма ущерба по оценке — 85 000 рублей. Жду ответа.</p>
+    <div class="attach">Вложения: <span>европротокол.pdf</span><span>фото 1–4</span></div>
   </section>
 
   <div class="arrow">↓</div>
@@ -89,18 +90,17 @@
   <div class="row">
     <section class="card kb">
       <div class="label">2 · База знаний (документы)</div>
-      <p class="lead">Поиск в базе знаний нашёл три документа:</p>
+      <p class="lead">Поиск в базе знаний нашёл документы:</p>
       <ul class="chips">
-        <li><span class="doc-name">ДТП</span><span class="doc-kind">документ</span></li>
-        <li><span class="doc-name">Сроки рассмотрения</span><span class="doc-kind">документ</span></li>
-        <li><span class="doc-name">Выплата</span><span class="doc-kind">документ</span></li>
+        <li><span class="doc-name">ДТП.md</span></li>
+        <li><span class="doc-name">Проверка вложений.md</span></li>
       </ul>
-      <p class="text">Из них берём состав документов, срок 20 рабочих дней и порядок перечисления выплаты.</p>
+      <p class="text">Оттуда берём состав документов и правило: вложения проверяет специалист.</p>
     </section>
 
     <section class="card db">
       <div class="label">3 · База данных (SQL)</div>
-      <p class="lead">Сделали запрос по номеру полиса из письма и нашли:</p>
+      <p class="lead">Нашли клиента по адресу отправителя и его данные:</p>
       <ul class="facts">
         <li><b>Полис ПГ-104573</b> — действует до 30.06.2027</li>
         <li><b>Заявление З-00231</b> — на рассмотрении</li>
@@ -114,13 +114,12 @@
   <section class="card answer">
     <div class="label">4 · Ответ клиенту</div>
     <p class="text">Добрый день, Сергей!<br>
-    Ваше заявление принято: заявлению о страховом возмещении присвоен номер <span class="mark">З-00231</span>, статус — «<span class="mark">на рассмотрении</span>».<br>
-    <span class="mark">Дополнительно необходимы копия паспорта, свидетельство о регистрации транспортного средства и банковские реквизиты — выплата перечисляется только на счёт, наличными не производится.</span><br>
-    <span class="mark">После получения полного комплекта документов заявление рассматривается в течение 20 рабочих дней.</span></p>
+    Подтверждаю получение вложений — европротокол (PDF) и четыре фотографии повреждений (JPG); <span class="mark">эти файлы принимаются, проверку проведёт специалист</span>. Ваше заявление <span class="mark">З-00231</span> по ДТП находится в статусе «<span class="mark">на рассмотрении</span>», заявленная сумма — <span class="mark">85 000 рублей</span>.<br>
+    <span class="mark">Чтобы перейти к решению по заявлению, дополнительно нужны копия паспорта, свидетельство о регистрации транспортного средства и банковские реквизиты.</span></p>
   </section>
 
   <div class="legend">
-    <span>жёлтый — информация из базы данных SQL и базы знаний (документы)</span>
+    <span>выделено цветом — информация из базы данных SQL и базы знаний (документы)</span>
   </div>
 </body>
 </html>

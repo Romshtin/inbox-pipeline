@@ -93,6 +93,12 @@ REPLY_SYSTEM = """Ты — оператор страховой компании 
   "Сроки рассмотрения"»;
 - заявление (claim): подтверди приём и перечисли недостающие документы
   только по типу события из КОНТЕКСТА; не придумывай подробностей дела;
+- если в письме есть вложения: подтверди их получение и сообщи, что проверку
+  проведёт специалист; не проси документы, которые уже приложены;
+- если клиента не удалось найти (нет номера полиса и нет совпадения по email),
+  попроси прислать номер полиса или заявления; не выдумывай данные;
+- не пиши «комплект документов»; формулируй так: «для рассмотрения заявки
+  нужны …» или «чтобы перейти к решению, нужны …»;
 - жалоба: извинись и сообщи, что обращение передано руководителю отдела
   урегулирования убытков;
 - не по теме: коротко скажи, что не можем помочь по этому вопросу.
@@ -179,11 +185,12 @@ def _retrieve(payload: dict) -> list[dict]:
 
 
 def _lookup(payload: dict) -> dict:
-    """Точный запрос в базу клиентов по номеру полиса и заявления."""
+    """Точный запрос в базу: по номеру полиса, иначе по email отправителя."""
     fields = payload["fields"]
     return lookup_facts(
         getattr(fields, "policy_number", None),
         getattr(fields, "claim_number", None),
+        payload.get("sender"),
     )
 
 
@@ -205,7 +212,8 @@ def _reply_step(llm: Runnable) -> Runnable:
                 "Письмо клиента:\n{text}\n\n"
                 "Тип: {ticket_type}\n"
                 "Извлечённые поля: {fields}\n\n"
-                "КОНТЕКСТ (правила):\n{context}\n\n"
+                "Вложения: {attachments}\n\n"
+                "КОНТЕКСТ (документы):\n{context}\n\n"
                 "ФАКТЫ (база):\n{facts}",
             ),
         ]
@@ -215,6 +223,7 @@ def _reply_step(llm: Runnable) -> Runnable:
         RunnablePassthrough.assign(
             ticket_type=lambda p: p["classification"].type.value,
             fields=lambda p: p["fields"].model_dump_json(ensure_ascii=False),
+            attachments=lambda p: ", ".join(p.get("attachments") or []) or "нет",
             context=lambda p: _format_context(p.get("knowledge") or []),
             facts=lambda p: json.dumps(p.get("facts") or {}, ensure_ascii=False),
         )

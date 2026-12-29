@@ -46,7 +46,11 @@ class _WithPolicy(BaseModel):
 
     policy_number: str | None = Field(
         default=None,
-        description="Номер полиса в формате ПГ-123456. Если в тексте его нет — null",
+        description=(
+            "Номер полиса, только если он явно написан в тексте. "
+            "Формат: две буквы, дефис, шесть цифр. Если номера нет — null, "
+            "не подставляй пример."
+        ),
     )
 
     @field_validator("policy_number")
@@ -62,7 +66,11 @@ class _WithPolicy(BaseModel):
 class _WithClaimNumber(BaseModel):
     claim_number: str | None = Field(
         default=None,
-        description="Номер заявления в формате З-00231. Если не назван — null",
+        description=(
+            "Номер заявления, только если он явно написан в тексте. "
+            "Формат: буква З, дефис, пять цифр. Если номера нет — null, "
+            "не подставляй пример."
+        ),
     )
 
     @field_validator("claim_number")

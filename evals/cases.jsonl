@@ -1,4 +1,4 @@
-{"file": "inbox/dtp_claim.eml", "expect_type": "claim", "expect_policy": "ПГ-104573", "expect_manual": false, "expect_fields": {"event_type": "дтп"}}
+{"file": "inbox/dtp_claim.eml", "expect_type": "claim", "expect_policy": null, "expect_manual": true, "expect_fields": {"event_type": "дтп"}}
 {"file": "inbox/property_claim.txt", "expect_type": "claim", "expect_policy": "ПГ-201188", "expect_manual": true, "expect_fields": {"event_type": "затопление"}}
 {"file": "inbox/status.eml", "expect_type": "status", "expect_policy": "ПГ-104573", "expect_manual": false, "expect_fields": {"claim_number": "З-00231"}}
 {"file": "inbox/policy_question.txt", "expect_type": "policy", "expect_policy": "ПГ-330915", "expect_manual": false}

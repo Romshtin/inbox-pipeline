@@ -61,6 +61,8 @@ def _process(folder: Path, limit: int | None, batch: bool) -> int:
             "text": message.text,
             "source": message.source,
             "dedupe_key": message.dedupe_key,
+            "sender": message.sender,
+            "attachments": list(message.attachments),
         }
         for message in messages
     ]
@@ -108,6 +110,8 @@ def _process(folder: Path, limit: int | None, batch: bool) -> int:
             print(f"  база знаний (документы): {kb_text}")
         if db:
             print(f"  база данных SQL:         {'; '.join(db)}")
+        if message.attachments:
+            print(f"  вложения:    {', '.join(message.attachments)}")
 
         print(f"  ответ:       {result['reply']}")
 

@@ -36,6 +36,7 @@ class IncomingMessage:
     subject: str
     sender: str
     body: str
+    attachments: tuple[str, ...] = ()  # имена вложений, без содержимого
 
     @property
     def text(self) -> str:
@@ -64,6 +65,16 @@ def _extract_body(msg) -> str:  # noqa: ANN001 — email.message.Message
         return ""
 
 
+def _extract_attachments(msg) -> tuple[str, ...]:  # noqa: ANN001
+    """Имена вложений. Содержимое не читаем: проверять файлы должен человек."""
+    names: list[str] = []
+    for part in msg.walk():
+        filename = part.get_filename()
+        if filename:
+            names.append(_clean(str(filename)))
+    return tuple(names)
+
+
 def read_message(path: Path) -> IncomingMessage:
     """Прочитать письмо (.eml) или текстовый файл (.txt)."""
     raw = path.read_bytes()
@@ -75,6 +86,7 @@ def read_message(path: Path) -> IncomingMessage:
             subject=_clean(str(msg.get("Subject", "") or "")),
             sender=_clean(str(msg.get("From", "") or "")),
             body=_clean(_extract_body(msg)),
+            attachments=_extract_attachments(msg),
         )
 
     text = raw.decode("utf-8", errors="replace")

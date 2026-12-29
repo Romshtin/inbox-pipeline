@@ -1,8 +1,8 @@
 """Точные факты по клиенту и полису из SQLite.
 
 Здесь LangChain нет и быть не должно: номер полиса — это ключ, а не запрос
-на естественном языке. Модель не должна «искать» в базе: код делает SELECT,
-а модель получает готовые факты.
+на естественном языке. Если номера нет, пробуем найти клиента по email
+отправителя — это единственный безопасный фолбэк.
 
 ИНТЕРВЬЮ: «структурированные данные достаём детерминированно, LLM — только для
 нечёткого (текст, намерение). Так ответ можно проверить и объяснить».
@@ -10,10 +10,13 @@
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from pathlib import Path
 
 from .config import settings
+
+EMAIL_RX = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS clients (
@@ -50,16 +53,52 @@ def connect(db_path: Path | None = None) -> sqlite3.Connection:
     return conn
 
 
+def _email_of(sender: str | None) -> str | None:
+    if not sender:
+        return None
+    match = EMAIL_RX.search(sender)
+    return match.group(0).lower() if match else None
+
+
+def _policy_row(conn: sqlite3.Connection, number: str):
+    return conn.execute(
+        """
+        SELECT p.number, p.product, p.status, p.valid_until, c.name AS client
+        FROM policies p
+        JOIN clients c ON c.id = p.client_id
+        WHERE p.number = ?
+        """,
+        (number,),
+    ).fetchone()
+
+
+def _policy_by_email(conn: sqlite3.Connection, email: str):
+    """Действующий полис клиента с этим email (самый поздний по сроку)."""
+    return conn.execute(
+        """
+        SELECT p.number, p.product, p.status, p.valid_until, c.name AS client
+        FROM policies p
+        JOIN clients c ON c.id = p.client_id
+        WHERE lower(c.email) = ?
+        ORDER BY (p.status = 'действует') DESC, p.valid_until DESC
+        LIMIT 1
+        """,
+        (email,),
+    ).fetchone()
+
+
 def lookup_facts(
     policy_number: str | None,
     claim_number: str | None,
+    sender: str | None = None,
     db_path: Path | None = None,
 ) -> dict:
-    """Найти полис, клиента и заявления. Возвращает словарь для промпта."""
-    facts: dict = {"policy": None, "claims": []}
+    """Найти полис, клиента и заявления.
 
-    if not policy_number:
-        return facts
+    Сначала по номеру полиса; если номера нет или он не найден — по email
+    отправителя. Возвращает словарь для промпта и правил.
+    """
+    facts: dict = {"policy": None, "claims": [], "matched_by": None}
 
     path = db_path or settings.CLIENTS_DB_PATH
     if not path.exists():
@@ -69,28 +108,36 @@ def lookup_facts(
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
     try:
-        row = conn.execute(
-            """
-            SELECT p.number, p.product, p.status, p.valid_until, c.name AS client
-            FROM policies p
-            JOIN clients c ON c.id = p.client_id
-            WHERE p.number = ?
-            """,
-            (policy_number,),
-        ).fetchone()
-        if row is not None:
-            facts["policy"] = dict(row)
+        requested = policy_number
+        if requested:
+            row = _policy_row(conn, requested)
+            if row is not None:
+                facts["policy"] = dict(row)
+                facts["matched_by"] = "policy"
 
-        claims = conn.execute(
-            """
-            SELECT number, status, filed_at, amount_claim, amount_paid
-            FROM claims
-            WHERE policy_number = ?
-            ORDER BY filed_at
-            """,
-            (policy_number,),
-        ).fetchall()
-        facts["claims"] = [dict(claim) for claim in claims]
+        if facts["policy"] is None:
+            email = _email_of(sender)
+            if email:
+                row = _policy_by_email(conn, email)
+                if row is not None:
+                    facts["policy"] = dict(row)
+                    facts["matched_by"] = "email"
+
+        if requested and facts["policy"] and facts["policy"]["number"] != requested:
+            # В письме один полис, в базе по email — другой: это повод для человека.
+            facts["policy_number_mismatch"] = True
+
+        if facts["policy"] is not None:
+            claims = conn.execute(
+                """
+                SELECT number, status, filed_at, amount_claim, amount_paid
+                FROM claims
+                WHERE policy_number = ?
+                ORDER BY filed_at
+                """,
+                (facts["policy"]["number"],),
+            ).fetchall()
+            facts["claims"] = [dict(claim) for claim in claims]
 
         if claim_number:
             facts["claim_requested"] = claim_number

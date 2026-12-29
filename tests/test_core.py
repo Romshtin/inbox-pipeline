@@ -69,6 +69,34 @@ def test_read_eml(tmp_path: Path) -> None:
     assert "ПГ-330915" in message.text
 
 
+def test_read_attachments(tmp_path: Path) -> None:
+    path = tmp_path / "letter.eml"
+    path.write_bytes(
+        (
+            "From: Клиент <c@example.com>\n"
+            "Subject: Документы\n"
+            "MIME-Version: 1.0\n"
+            'Content-Type: multipart/mixed; boundary="B"\n'
+            "\n"
+            "--B\n"
+            'Content-Type: text/plain; charset="utf-8"\n'
+            "\n"
+            "Досылаю документы.\n"
+            "\n"
+            "--B\n"
+            "Content-Type: application/pdf\n"
+            'Content-Disposition: attachment; filename="scan.pdf"\n'
+            "\n"
+            "data\n"
+            "--B--\n"
+        ).encode("utf-8")
+    )
+
+    message = read_message(path)
+
+    assert message.attachments == ("scan.pdf",)
+
+
 # --- store ----------------------------------------------------------------
 
 
@@ -271,7 +299,7 @@ def test_lookup_facts_finds_policy_and_claim(tmp_path: Path) -> None:
     conn.commit()
     conn.close()
 
-    facts = lookup_facts("ПГ-000001", "З-00001", db)
+    facts = lookup_facts("ПГ-000001", "З-00001", db_path=db)
 
     assert facts["policy"]["client"] == "Тестовый Клиент"
     assert facts["claim_found"] is True
@@ -285,9 +313,79 @@ def test_lookup_facts_unknown_policy(tmp_path: Path) -> None:
     db = tmp_path / "clients.db"
     facts_connect(db).close()
 
-    facts = lookup_facts("ПГ-999999", None, db)
+    facts = lookup_facts("ПГ-999999", None, None, db)
 
     assert facts["policy"] is None
+
+
+def test_lookup_facts_by_sender_email(tmp_path: Path) -> None:
+    from inbox_pipeline.facts import connect as facts_connect
+    from inbox_pipeline.facts import lookup_facts
+
+    db = tmp_path / "clients.db"
+    conn = facts_connect(db)
+    conn.execute("INSERT INTO clients VALUES (1, 'Сергей', 's.kuznetsov@example.com')")
+    conn.execute(
+        "INSERT INTO policies VALUES ('ПГ-104573', 1, 'ОСАГО', 'действует', '2027-06-30')"
+    )
+    conn.execute(
+        "INSERT INTO claims VALUES ('З-00231', 'ПГ-104573', 'на рассмотрении',"
+        " '2026-12-05', 85000, 0)"
+    )
+    conn.commit()
+    conn.close()
+
+    facts = lookup_facts(None, None, "Сергей Кузнецов <s.kuznetsov@example.com>", db)
+
+    assert facts["matched_by"] == "email"
+    assert facts["policy"]["number"] == "ПГ-104573"
+    assert facts["claims"][0]["number"] == "З-00231"
+
+
+def test_identified_by_email_is_not_manual() -> None:
+    classification = Classification(
+        type=TicketType.CLAIM, confidence=0.9, summary="документы"
+    )
+    payload = _payload(
+        classification,
+        ClaimFields(
+            policy_number=None,
+            event_type="ДТП",
+            event_date="2026-12-12",
+            damage_amount_rub=85000,
+            documents_mentioned=["европротокол"],
+        ),
+    )
+    payload["facts"] = {
+        "policy": {"number": "ПГ-104573", "status": "действует"},
+        "claims": [],
+        "matched_by": "email",
+    }
+
+    result = finalize(payload)
+
+    assert result["needs_manual"] is False
+
+
+def test_unidentified_client_goes_to_manual() -> None:
+    classification = Classification(
+        type=TicketType.CLAIM, confidence=0.9, summary="документы"
+    )
+    payload = _payload(
+        classification,
+        ClaimFields(
+            policy_number=None,
+            event_type="ДТП",
+            event_date="2026-12-12",
+            documents_mentioned=["европротокол"],
+        ),
+    )
+    payload["facts"] = {"policy": None, "claims": [], "matched_by": None}
+
+    result = finalize(payload)
+
+    assert result["needs_manual"] is True
+    assert "клиент не идентифицирован" in result["manual_reasons"]
 
 
 def test_unknown_policy_in_base_goes_to_manual() -> None:
@@ -326,6 +424,21 @@ def test_finalize_reports_sources() -> None:
 
     assert result["sources"]["kb"][0]["section"] == "Продление и изменение полиса"
     assert "ПГ-330915" in result["sources"]["db"][0]
+
+
+def test_attachments_go_to_manual() -> None:
+    classification = Classification(
+        type=TicketType.CLAIM, confidence=0.95, summary="документы"
+    )
+    payload = _payload(
+        classification, ClaimFields(policy_number="ПГ-104573")
+    )
+    payload["attachments"] = ["europrotokol.pdf", "photo_1.jpg"]
+
+    result = finalize(payload)
+
+    assert result["needs_manual"] is True
+    assert "вложения" in " ".join(result["manual_reasons"])
 
 
 def test_empty_reply_gets_fallback_and_manual_flag() -> None:
