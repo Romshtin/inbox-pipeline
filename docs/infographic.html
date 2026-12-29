@@ -63,7 +63,7 @@
 
   .legend { display: flex; flex-direction: column; gap: 10px; margin-top: 40px; font-size: 24px; color: var(--muted); }
   .legend .chip { align-self: flex-start; padding: 8px 18px; border-radius: 8px; background: var(--accent); color: var(--ink); }
-  .legend-note { font-size: 24px; color: var(--muted); }
+  .legend-note { font-size: 24px; color: var(--muted); padding-left: 18px; }
 </style>
 </head>
 <body>
@@ -105,8 +105,9 @@
       <div class="label">3 · База данных (SQL)</div>
       <p class="lead">Нашли клиента по адресу отправителя и его данные:</p>
       <ul class="facts">
+        <li><b>Клиент</b> — Сергей Кузнецов</li>
         <li><b>Полис ПГ-104573</b> — действует до 30.06.2027</li>
-        <li><b>Заявление З-00231</b> — на рассмотрении</li>
+        <li><b>Заявление З-00231</b> — статус «на рассмотрении»</li>
         <li><b>Сумма 85 000 ₽</b>, выплат пока не было</li>
       </ul>
     </section>
@@ -116,7 +117,7 @@
 
   <section class="card answer">
     <div class="label">4 · Ответ клиенту</div>
-    <p class="text">Добрый день, Сергей!<br>
+    <p class="text">Добрый день, <span class="mark">Сергей</span>!<br>
     Подтверждаю получение вложений — европротокол (PDF) и четыре фотографии повреждений (JPG); <span class="mark">эти файлы принимаются, проверку проведёт специалист</span>. Ваше заявление <span class="mark">З-00231</span> по ДТП находится в статусе «<span class="mark">на рассмотрении</span>», заявленная сумма — <span class="mark">85 000 рублей</span>.<br>
     <span class="mark">Чтобы перейти к решению по заявлению, дополнительно нужны копия паспорта, свидетельство о регистрации транспортного средства и банковские реквизиты.</span></p>
   </section>
@@ -124,7 +125,6 @@
   <div class="legend">
     <span class="chip">выделено цветом — информация из базы данных SQL и базы знаний (документы)</span>
     <span class="legend-note">остальной текст — модель формирует по системному промпту, тексту письма и данным из базы</span>
-    <span class="legend-note">поиск по email — предварительная идентификация; выплату подтверждает специалист</span>
   </div>
 </body>
 </html>
