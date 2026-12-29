@@ -4,75 +4,63 @@
 <meta charset="utf-8">
 <title>Как формируется ответ</title>
 <style>
+  :root {
+    --page: #e7e4dc;
+    --card: #ffffff;
+    --accent: #f2c94c;
+    --ink: #1c1c1a;
+    --muted: #5a574d;
+    --line: #ded9cb;
+    --arrow: #8f8b7f;
+  }
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; background: #e6e3d8; }
+  html, body { margin: 0; padding: 0; background: var(--page); }
   body {
     font-family: "Segoe UI", "Inter", Arial, sans-serif;
-    color: #1e1e1c; padding: 72px 80px 56px; width: 2400px;
+    color: var(--ink); padding: 72px 80px 56px; width: 2400px;
   }
   h1 { font-size: 64px; line-height: 1.1; margin: 0 0 12px; font-weight: 650; }
-  .sub { font-size: 32px; color: #5c5a52; margin: 0 0 36px; }
+  .sub { font-size: 32px; color: var(--muted); margin: 0 0 36px; }
 
-  .flow {
-    display: flex; align-items: center; gap: 22px; flex-wrap: wrap;
-    padding: 22px 28px; margin: 0 0 44px;
-    background: #fbfaf5; border: 2px dashed #d8d4c4; border-radius: 22px;
-  }
+  .flow { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; margin: 0 0 44px; }
   .step {
-    font-size: 30px; font-weight: 600; padding: 12px 24px; border-radius: 14px;
-    border: 2px solid transparent;
+    font-size: 30px; font-weight: 600; padding: 14px 26px; border-radius: 14px;
+    background: var(--card); border: 1px solid var(--line); color: var(--ink);
   }
-  .s-letter { color: #4a473f; background: #eceae1; border-color: #d5d1c2; }
-  .s-kb { color: #1f459c; background: #e8efff; border-color: #b9cdfa; }
-  .s-db { color: #7d5707; background: #fbf0d2; border-color: #ecd28a; }
-  .s-answer { color: #235c3c; background: #e6f2e9; border-color: #b9d9c3; }
-  .arr { font-size: 44px; color: #9d998b; line-height: 1; }
+  .arr { font-size: 44px; color: var(--arrow); line-height: 1; }
 
   .card {
-    border-radius: 26px; padding: 40px 44px;
-    border: 1px solid #e2e0d6;
+    background: var(--card); border-radius: 26px; padding: 40px 44px;
+    border: 1px solid var(--line);
   }
-  .letter { background: #f7f4e9; border-color: #ddd6c2; }
-  .kb { background: #edf2ff; border-color: #c9d8fb; }
-  .db { background: #fdf6e2; border-color: #ecd28a; }
-  .answer { background: #ecf6ef; border-color: #b9d9c3; }
   .label {
     font-size: 23px; letter-spacing: .12em; text-transform: uppercase;
-    font-weight: 700; margin-bottom: 22px;
+    font-weight: 700; margin-bottom: 22px; color: var(--ink);
   }
-  .letter .label { color: #7a776c; }
-  .kb .label { color: #2456c4; }
-  .db .label { color: #a8760f; }
-  .answer .label { color: #2f6f4f; }
   .text { font-size: 30px; line-height: 1.55; margin: 0; }
-  .lead { font-size: 28px; line-height: 1.5; color: #55534a; margin: 0 0 24px; }
-  .arrow { text-align: center; font-size: 46px; color: #b3afa2; margin: 18px 0; }
+  .lead { font-size: 28px; line-height: 1.5; color: var(--muted); margin: 0 0 24px; }
+  .arrow { text-align: center; font-size: 46px; color: var(--arrow); margin: 18px 0; }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
 
   .chips { display: flex; flex-wrap: wrap; gap: 16px; margin: 0 0 26px; padding: 0; list-style: none; }
   .chips li {
     display: flex; flex-direction: column; gap: 4px;
     padding: 14px 22px; border-radius: 16px;
-    background: #dfe9ff; border: 1px solid #c0d2fa;
+    background: var(--card); border: 1px solid var(--line);
   }
-  .doc-name { font-size: 27px; font-weight: 700; color: #1f459c; }
-  .doc-kind { font-size: 20px; letter-spacing: .08em; text-transform: uppercase; color: #5b76b8; }
+  .doc-name { font-size: 27px; font-weight: 700; color: var(--ink); }
+  .doc-kind { font-size: 20px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 
   .facts { margin: 0; padding: 0; list-style: none; }
   .facts li { font-size: 28px; line-height: 1.45; margin-bottom: 18px; padding-left: 30px; position: relative; }
-  .facts li::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: #d9a520; position: absolute; left: 0; top: 14px; }
+  .facts li::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--muted); position: absolute; left: 0; top: 14px; }
   .facts b { font-weight: 700; }
 
-  mark.db { background: #f2d27a; color: #241c07; border-radius: 6px; padding: 0 6px; }
-  .from-kb {
-    background: #c3d7ff; color: #0d1c38; border-radius: 6px; padding: 0 6px;
-    box-decoration-break: clone; -webkit-box-decoration-break: clone;
-  }
+  .mark { background: var(--accent); color: var(--ink); border-radius: 6px; padding: 0 6px;
+          box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 
-  .legend { display: flex; gap: 18px; margin-top: 40px; font-size: 24px; color: #55534a; }
-  .legend span { padding: 8px 18px; border-radius: 8px; }
-  .chip-db { background: #f2d27a; color: #241c07; }
-  .chip-kb { background: #bcd3ff; color: #0d1c38; }
+  .legend { display: flex; gap: 18px; margin-top: 40px; font-size: 24px; color: var(--muted); }
+  .legend span { padding: 8px 18px; border-radius: 8px; background: var(--accent); color: var(--ink); }
 </style>
 </head>
 <body>
@@ -80,13 +68,13 @@
   <p class="sub">Пример обработки одного обращения</p>
 
   <div class="flow">
-    <span class="step s-letter">Письмо клиента</span>
+    <span class="step">Письмо клиента</span>
     <span class="arr">→</span>
-    <span class="step s-kb">База знаний</span>
+    <span class="step">База знаний</span>
     <span class="arr">→</span>
-    <span class="step s-db">База данных</span>
+    <span class="step">База данных</span>
     <span class="arr">→</span>
-    <span class="step s-answer">Ответ клиенту</span>
+    <span class="step">Ответ клиенту</span>
   </div>
 
   <section class="card letter">
@@ -126,14 +114,13 @@
   <section class="card answer">
     <div class="label">4 · Ответ клиенту</div>
     <p class="text">Добрый день, Сергей!<br>
-    Ваше заявление принято: заявлению о страховом возмещении присвоен номер <mark class="db">З-00231</mark>, статус — «<mark class="db">на рассмотрении</mark>».<br>
-    <span class="from-kb">Дополнительно необходимы копия паспорта, свидетельство о регистрации транспортного средства и банковские реквизиты — выплата перечисляется только на счёт, наличными не производится.</span><br>
-    <span class="from-kb">После получения полного комплекта документов заявление рассматривается в течение 20 рабочих дней.</span></p>
+    Ваше заявление принято: заявлению о страховом возмещении присвоен номер <span class="mark">З-00231</span>, статус — «<span class="mark">на рассмотрении</span>».<br>
+    <span class="mark">Дополнительно необходимы копия паспорта, свидетельство о регистрации транспортного средства и банковские реквизиты — выплата перечисляется только на счёт, наличными не производится.</span><br>
+    <span class="mark">После получения полного комплекта документов заявление рассматривается в течение 20 рабочих дней.</span></p>
   </section>
 
   <div class="legend">
-    <span class="chip-db">жёлтый — из базы данных SQL</span>
-    <span class="chip-kb">синий — из базы знаний (документы)</span>
+    <span>жёлтый — информация из базы данных SQL и базы знаний (документы)</span>
   </div>
 </body>
 </html>
