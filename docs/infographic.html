@@ -54,14 +54,16 @@
   .facts li { font-size: 28px; line-height: 1.45; margin-bottom: 18px; padding-left: 30px; position: relative; }
   .attach { display: flex; align-items: center; gap: 12px; margin-top: 24px; font-size: 24px; color: var(--muted); flex-wrap: wrap; }
   .attach span { border: 1px solid var(--line); border-radius: 10px; padding: 8px 16px; color: var(--ink); font-weight: 600; }
+  .note { margin: 18px 0 0; font-size: 22px; line-height: 1.4; color: var(--muted); }
   .facts li::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--muted); position: absolute; left: 0; top: 14px; }
   .facts b { font-weight: 700; }
 
   .mark { background: var(--accent); color: var(--ink); border-radius: 6px; padding: 0 6px;
           box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 
-  .legend { display: flex; gap: 18px; margin-top: 40px; font-size: 24px; color: var(--muted); }
-  .legend span { padding: 8px 18px; border-radius: 8px; background: var(--accent); color: var(--ink); }
+  .legend { display: flex; flex-direction: column; gap: 10px; margin-top: 40px; font-size: 24px; color: var(--muted); }
+  .legend .chip { align-self: flex-start; padding: 8px 18px; border-radius: 8px; background: var(--accent); color: var(--ink); }
+  .legend-note { font-size: 24px; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -83,6 +85,7 @@
     <p class="text">Добрый день! По вашей просьбе досылаю европротокол и фотографии повреждений по ДТП.
     Сумма ущерба по оценке — 85 000 рублей. Жду ответа.</p>
     <div class="attach">Вложения: <span>европротокол.pdf</span><span>фото 1–4.jpg</span></div>
+    <p class="note">Имя «Сергей» — из базы данных: клиент найден по адресу отправителя.</p>
   </section>
 
   <div class="arrow">↓</div>
@@ -119,7 +122,9 @@
   </section>
 
   <div class="legend">
-    <span>выделено цветом — информация из базы данных SQL и базы знаний (документы)</span>
+    <span class="chip">выделено цветом — информация из базы данных SQL и базы знаний (документы)</span>
+    <span class="legend-note">остальной текст — модель формирует по системному промпту, тексту письма и данным из базы</span>
+    <span class="legend-note">поиск по email — предварительная идентификация; выплату подтверждает специалист</span>
   </div>
 </body>
 </html>
