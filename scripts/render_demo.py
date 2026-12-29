@@ -32,19 +32,20 @@ TEMPLATE_HEAD = """<!doctype html>
 <style>
   html, body {{ margin: 0; padding: 0; background: #0b0c10; }}
   body {{
-    font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
-    color: #d6d6cc; padding: 22px 30px 28px;
+    font-family: "Cascadia Mono", "JetBrains Mono", Consolas, "Courier New", monospace;
+    color: #d6d6cc; padding: 48px 64px 60px;
+    -webkit-font-smoothing: antialiased;
   }}
-  .bar {{ display: flex; align-items: center; gap: 8px; color: #8a8a80;
-          font-size: 12px; margin-bottom: 12px; }}
-  .dot {{ width: 10px; height: 10px; border-radius: 50%; display: inline-block; }}
+  .bar {{ display: flex; align-items: center; gap: 16px; color: #8a8a80;
+          font-size: 24px; margin-bottom: 24px; }}
+  .dot {{ width: 20px; height: 20px; border-radius: 50%; display: inline-block; }}
   .r {{ background: #e05a4f; }} .y {{ background: #e0b64f; }} .g {{ background: #56b46a; }}
-  .title {{ margin-left: 10px; }}
-  .legend {{ font-size: 12px; color: #9a9a90; margin: 0 0 14px; }}
-  .chip {{ padding: 1px 7px; border-radius: 3px; margin-right: 8px; }}
+  .title {{ margin-left: 20px; }}
+  .legend {{ font-size: 24px; color: #9a9a90; margin: 0 0 28px; }}
+  .chip {{ padding: 2px 14px; border-radius: 6px; margin-right: 16px; }}
   .chip.db {{ background: #e0b64f; color: #17130a; }}
   .chip.kb {{ background: #6fb3ff; color: #08121f; }}
-  pre {{ margin: 0; font-size: 14px; line-height: 1.5;
+  pre {{ margin: 0; font-size: 30px; line-height: 1.6;
          white-space: pre-wrap; word-break: break-word; }}
   .prompt {{ color: #6fb3ff; }} .cmd {{ color: #f0e6c8; }}
   mark.db {{ background: #e0b64f; color: #17130a; border-radius: 3px; padding: 0 2px; }}
@@ -149,14 +150,18 @@ def main() -> int:
     text = OUTPUT.read_text(encoding="utf-8").strip("\n")
     parts = re.split(r"(?m)^(=== .* ===)$", text)
 
-    rendered = [TEMPLATE_HEAD.format(), html.escape(parts[0].rstrip("\n"))]
+    blocks: list[str] = []
+    preamble = parts[0].strip("\n")
+    if preamble.strip():
+        blocks.append(html.escape(preamble))
+
     for index in range(1, len(parts), 2):
         header = parts[index]
         body = parts[index + 1].strip("\n").splitlines()
-        rendered.append(_render_block(header, body))
-    rendered.append(TEMPLATE_TAIL)
+        blocks.append(_render_block(header, body))
 
-    PAGE.write_text("\n".join(rendered), encoding="utf-8")
+    page = TEMPLATE_HEAD.format() + "\n\n".join(blocks) + "\n" + TEMPLATE_TAIL
+    PAGE.write_text(page, encoding="utf-8")
     print(f"Готово: {PAGE}")
     return 0
 

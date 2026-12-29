@@ -86,8 +86,10 @@ def _process(folder: Path, limit: int | None, batch: bool) -> int:
     elapsed = time.perf_counter() - started
 
     saved = skipped = manual = 0
-    for message, result in zip(messages, results):
-        print(f"\n=== {message.source} ===")
+    for index, (message, result) in enumerate(zip(messages, results)):
+        if index:
+            print()
+        print(f"=== {message.source} ===")
 
         if isinstance(result, Exception):
             print(f"  ОШИБКА: {result.__class__.__name__}: {result}")

@@ -6,19 +6,20 @@
 <style>
   html, body { margin: 0; padding: 0; background: #0b0c10; }
   body {
-    font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
-    color: #d6d6cc; padding: 22px 30px 28px;
+    font-family: "Cascadia Mono", "JetBrains Mono", Consolas, "Courier New", monospace;
+    color: #d6d6cc; padding: 48px 64px 60px;
+    -webkit-font-smoothing: antialiased;
   }
-  .bar { display: flex; align-items: center; gap: 8px; color: #8a8a80;
-          font-size: 12px; margin-bottom: 12px; }
-  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .bar { display: flex; align-items: center; gap: 16px; color: #8a8a80;
+          font-size: 24px; margin-bottom: 24px; }
+  .dot { width: 20px; height: 20px; border-radius: 50%; display: inline-block; }
   .r { background: #e05a4f; } .y { background: #e0b64f; } .g { background: #56b46a; }
-  .title { margin-left: 10px; }
-  .legend { font-size: 12px; color: #9a9a90; margin: 0 0 14px; }
-  .chip { padding: 1px 7px; border-radius: 3px; margin-right: 8px; }
+  .title { margin-left: 20px; }
+  .legend { font-size: 24px; color: #9a9a90; margin: 0 0 28px; }
+  .chip { padding: 2px 14px; border-radius: 6px; margin-right: 16px; }
   .chip.db { background: #e0b64f; color: #17130a; }
   .chip.kb { background: #6fb3ff; color: #08121f; }
-  pre { margin: 0; font-size: 14px; line-height: 1.5;
+  pre { margin: 0; font-size: 30px; line-height: 1.6;
          white-space: pre-wrap; word-break: break-word; }
   .prompt { color: #6fb3ff; } .cmd { color: #f0e6c8; }
   mark.db { background: #e0b64f; color: #17130a; border-radius: 3px; padding: 0 2px; }
@@ -37,16 +38,15 @@
     <span class="chip kb">синий — из базы знаний (документы)</span>
   </div>
 <pre><span class="prompt">PS D:\CC\AI\inbox-pipeline&gt;</span> <span class="cmd">python -m inbox_pipeline process docs\demo</span>
-
-﻿
-=== dtp_claim.eml ===
+﻿=== dtp_claim.eml ===
   тип:         claim (уверенность 0.97)
   поля:        {&#x27;policy_number&#x27;: &#x27;ПГ-104573&#x27;, &#x27;event_type&#x27;: &#x27;ДТП&#x27;, &#x27;event_date&#x27;: &#x27;2026-12-12&#x27;, &#x27;damage_amount_rub&#x27;: 85000, &#x27;documents_mentioned&#x27;: [&#x27;европротокол&#x27;, &#x27;фотографии повреждений&#x27;]}
   на проверку: нет 
-  <span class="kb-label">база знаний (документы):</span>  documents.md · ДТП; osago.md · Сроки рассмотрения; osago.md · Выплата
-  <span class="db-label">база данных SQL:</span>                  полис ПГ-104573 (действует); заявление З-00231 (на рассмотрении)
-  ответ:       Добрый день, Сергей! Ваше заявление принято: заявлению о страховом возмещении присвоен номер <mark class="db">З-00231</mark>, статус — «на рассмотрении». По правилам, раздел «Документы по <mark class="kb">ДТП</mark>», дополнительно необходимы копия паспорта, свидетельство о регистрации транспортного средства и банковские реквизиты — <mark class="kb">выплата</mark> перечисляется только на счёт, наличными не производится. После получения полного комплекта документов заявление рассматривается в течение <mark class="kb">20 рабочих дней</mark> (по правилам, раздел «<mark class="kb">Сроки рассмотрения</mark>»).
+  база знаний (документы): documents.md · ДТП; osago.md · Сроки рассмотрения; osago.md · Выплата
+  база данных SQL:         полис ПГ-104573 (действует); заявление З-00231 (на рассмотрении)
+  ответ:       Добрый день, Сергей! Ваше заявление принято: заявлению о страховом возмещении присвоен номер З-00231, статус — «на рассмотрении». По правилам, раздел «Документы по ДТП», дополнительно необходимы копия паспорта, свидетельство о регистрации транспортного средства и банковские реквизиты — выплата перечисляется только на счёт, наличными не производится. После получения полного комплекта документов заявление рассматривается в течение 20 рабочих дней (по правилам, раздел «Сроки рассмотрения»).
   -&gt; дубликат, не сохранён
+
 === policy_question.txt ===
   тип:         policy (уверенность 0.96)
   поля:        {&#x27;policy_number&#x27;: &#x27;ПГ-330915&#x27;, &#x27;request&#x27;: &#x27;продление полиса&#x27;, &#x27;question&#x27;: &#x27;как продлить полис и вписать второго водителя; как изменится цена&#x27;}
@@ -55,6 +55,7 @@
   <span class="db-label">база данных SQL:</span>                  полис ПГ-330915 (действует)
   ответ:       Здравствуйте, Виктор Панов! Ваш полис ОСАГО <mark class="db">ПГ-330915</mark> со статусом «действует» до 15.01.2027, продлить его можно заранее, не позднее даты окончания срока действия — для этого понадобятся паспорт, водительское удостоверение и свидетельство о регистрации транспортного средства. Вписать супругу можно в действующий полис, нужны её паспортные данные и водительское удостоверение. Точную стоимость пересчёта с учётом стажа, возраста и истории водителя назовёт специалист после проверки данных, поэтому ваш вопрос о цене передан специалисту.
   -&gt; дубликат, не сохранён
+
 === status.eml ===
   тип:         status (уверенность 0.93)
   поля:        {&#x27;claim_number&#x27;: &#x27;З-00231&#x27;, &#x27;policy_number&#x27;: &#x27;ПГ-104573&#x27;, &#x27;question&#x27;: &#x27;Статус заявления З-00231 — на каком этапе заявление и когда ждать выплату?&#x27;}
@@ -66,12 +67,11 @@
 
 Итого: сохранено 0, дубликатов 3, на ручную проверку 0 из 0
 
---- Сводка: 3 обращений за 49.1 с ---
-  reply       3 вызовов, среднее  6937 мс
-  extract     3 вызовов, среднее  4171 мс
-  classify    3 вызовов, среднее  3330 мс
-  retrieve    3 вызовов, среднее  1908 мс
-  lookup      1 вызовов, среднее     5 мс
+--- Сводка: 3 обращений за 36.6 с ---
+  reply       3 вызовов, среднее  5845 мс
+  extract     3 вызовов, среднее  3625 мс
+  classify    3 вызовов, среднее  2688 мс
+  retrieve    3 вызовов, среднее    34 мс
   токены:   вход 3978, выход 2947
   стоимость: 0 (локальная модель; для облака задай COST_* в .env)
 </pre>
