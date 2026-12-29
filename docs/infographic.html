@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Как формируется ответ</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #f4f3ee; }
+  body {
+    font-family: "Segoe UI", "Inter", Arial, sans-serif;
+    color: #1e1e1c;
+    padding: 72px 80px 56px;
+    width: 2400px;
+  }
+  .kicker { font-size: 24px; letter-spacing: .14em; text-transform: uppercase; color: #8a877c; }
+  h1 { font-size: 64px; line-height: 1.1; margin: 16px 0 12px; font-weight: 650; }
+  .sub { font-size: 32px; color: #5c5a52; margin: 0 0 48px; }
+  .card {
+    background: #ffffff; border-radius: 26px; padding: 40px 44px;
+    border: 1px solid #e2e0d6; box-shadow: 0 2px 0 rgba(0,0,0,.03);
+  }
+  .label {
+    font-size: 23px; letter-spacing: .12em; text-transform: uppercase;
+    font-weight: 700; margin-bottom: 22px;
+  }
+  .letter .label { color: #7a776c; }
+  .kb .label { color: #2456c4; }
+  .db .label { color: #a8760f; }
+  .answer .label { color: #2f6f4f; }
+  .text { font-size: 30px; line-height: 1.55; margin: 0; }
+  .lead { font-size: 28px; line-height: 1.5; color: #55534a; margin: 0 0 24px; }
+  .arrow { text-align: center; font-size: 46px; color: #b3afa2; margin: 18px 0; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 24px; padding: 0; list-style: none; }
+  .chips li {
+    font-size: 27px; padding: 10px 20px; border-radius: 999px;
+    background: #e8efff; color: #1f459c; border: 1px solid #c9d8fb;
+  }
+  .facts { margin: 0; padding: 0; list-style: none; }
+  .facts li { font-size: 28px; line-height: 1.45; margin-bottom: 18px; padding-left: 30px; position: relative; }
+  .facts li::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: #d9a520; position: absolute; left: 0; top: 14px; }
+  .facts b { font-weight: 700; }
+  mark.db { background: #f2d27a; color: #241c07; border-radius: 6px; padding: 0 6px; }
+  mark.kb { background: #bcd3ff; color: #0d1c38; border-radius: 6px; padding: 0 6px; }
+  .legend { display: flex; gap: 18px; margin-top: 40px; font-size: 24px; color: #55534a; }
+  .legend span { padding: 8px 18px; border-radius: 8px; }
+  .chip-db { background: #f2d27a; color: #241c07; }
+  .chip-kb { background: #bcd3ff; color: #0d1c38; }
+</style>
+</head>
+<body>
+  <div class="kicker">inbox-pipeline · пример обработки обращения</div>
+  <h1>Как формируется ответ</h1>
+  <p class="sub">Письмо клиента → правила страхования и данные из базы → готовый ответ</p>
+
+  <section class="card letter">
+    <div class="label">1 · Письмо клиента</div>
+    <p class="text">Добрый день! 12.12.2026 попал в ДТП на Ленинградском шоссе: въехал в меня автомобиль при перестроении.
+    Полис ОСАГО ПГ-104573. Ущерб по предварительной оценке 85 000 рублей. Европротокол и фотографии повреждений прилагаю.
+    Прошу перечислить выплату на карту.</p>
+  </section>
+
+  <div class="arrow">↓</div>
+
+  <div class="row">
+    <section class="card kb">
+      <div class="label">2 · База знаний</div>
+      <p class="lead">Поиск нашёл три раздела правил:</p>
+      <ul class="chips">
+        <li>Документы по ДТП</li>
+        <li>Сроки рассмотрения</li>
+        <li>Выплата</li>
+      </ul>
+      <p class="text">Оттуда берём состав документов, срок 20 рабочих дней и порядок перечисления выплаты.</p>
+    </section>
+
+    <section class="card db">
+      <div class="label">3 · База данных SQL</div>
+      <p class="lead">Проверили полис и заявление:</p>
+      <ul class="facts">
+        <li><b>Полис ПГ-104573</b> — действует до 30.06.2027</li>
+        <li><b>Заявление З-00231</b> — на рассмотрении</li>
+        <li><b>Сумма 85 000 ₽</b>, выплат пока не было</li>
+      </ul>
+    </section>
+  </div>
+
+  <div class="arrow">↓</div>
+
+  <section class="card answer">
+    <div class="label">4 · Готовый ответ клиенту</div>
+    <p class="text">Добрый день, Сергей! Ваше заявление принято: заявлению о страховом возмещении присвоен номер
+    <mark class="db">З-00231</mark>, статус — «<mark class="db">на рассмотрении</mark>». По правилам, раздел
+    «<mark class="kb">Документы по ДТП</mark>», дополнительно необходимы копия паспорта, свидетельство о регистрации
+    транспортного средства и банковские реквизиты — выплата перечисляется только на счёт, наличными не производится.
+    После получения полного комплекта документов заявление рассматривается в течение
+    <mark class="kb">20 рабочих дней</mark> (по правилам, раздел «<mark class="kb">Сроки рассмотрения</mark>»).</p>
+  </section>
+
+  <div class="legend">
+    <span class="chip-db">жёлтый — из базы данных SQL</span>
+    <span class="chip-kb">синий — из базы знаний (документы)</span>
+  </div>
+</body>
+</html>
