@@ -189,7 +189,7 @@ Golden set — `evals/cases.jsonl`. Метрики намеренно разны
 ## Docker и CI
 
 - `Dockerfile` — образ на `python:3.12-slim`; Ollama на хосте доступна как
-  `host.docker.internal`. **Не проверено:** Docker на этой машине не установлен.
+  `host.docker.internal`. Сборка проверяется в GitHub Actions (job `docker`).
 - `.github/workflows/tests.yml` — запуск `pytest` (без модели) на каждый push.
   Заработает после публикации репозитория.
 
@@ -216,6 +216,5 @@ inbox/           # примеры входящих писем
 - [x] второй провайдер модели и сравнение на eval;
 - [x] пакетная обработка через `.batch()` и сводка по шагам/токенам;
 - [x] сводка стоимости: токены × цена за 1M (`COST_*` в `.env`; локально — 0);
-- [x] Dockerfile (не проверен локально: Docker не установлен; сборка проверяется
-  в GitHub Actions после публикации);
+- [x] Dockerfile и сборка образа в GitHub Actions;
 - [x] скриншот демо в README (`docs/demo.png`).
