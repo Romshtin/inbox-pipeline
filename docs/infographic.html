@@ -8,16 +8,29 @@
   html, body { margin: 0; padding: 0; background: #f4f3ee; }
   body {
     font-family: "Segoe UI", "Inter", Arial, sans-serif;
-    color: #1e1e1c;
-    padding: 72px 80px 56px;
-    width: 2400px;
+    color: #1e1e1c; padding: 72px 80px 56px; width: 2400px;
   }
-  .kicker { font-size: 24px; letter-spacing: .14em; text-transform: uppercase; color: #8a877c; }
-  h1 { font-size: 64px; line-height: 1.1; margin: 16px 0 12px; font-weight: 650; }
-  .sub { font-size: 32px; color: #5c5a52; margin: 0 0 48px; }
+  h1 { font-size: 64px; line-height: 1.1; margin: 0 0 12px; font-weight: 650; }
+  .sub { font-size: 32px; color: #5c5a52; margin: 0 0 36px; }
+
+  .flow {
+    display: flex; align-items: center; gap: 22px; flex-wrap: wrap;
+    padding: 22px 28px; margin: 0 0 44px;
+    background: #fbfaf5; border: 2px dashed #d8d4c4; border-radius: 22px;
+  }
+  .step {
+    font-size: 30px; font-weight: 600; padding: 12px 24px; border-radius: 14px;
+    border: 2px solid transparent;
+  }
+  .s-letter { color: #4a473f; background: #eceae1; border-color: #d5d1c2; }
+  .s-kb { color: #1f459c; background: #e8efff; border-color: #b9cdfa; }
+  .s-db { color: #7d5707; background: #fbf0d2; border-color: #ecd28a; }
+  .s-answer { color: #235c3c; background: #e6f2e9; border-color: #b9d9c3; }
+  .arr { font-size: 44px; color: #9d998b; line-height: 1; }
+
   .card {
     background: #ffffff; border-radius: 26px; padding: 40px 44px;
-    border: 1px solid #e2e0d6; box-shadow: 0 2px 0 rgba(0,0,0,.03);
+    border: 1px solid #e2e0d6;
   }
   .label {
     font-size: 23px; letter-spacing: .12em; text-transform: uppercase;
@@ -31,17 +44,24 @@
   .lead { font-size: 28px; line-height: 1.5; color: #55534a; margin: 0 0 24px; }
   .arrow { text-align: center; font-size: 46px; color: #b3afa2; margin: 18px 0; }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 24px; padding: 0; list-style: none; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 16px; margin: 0 0 26px; padding: 0; list-style: none; }
   .chips li {
-    font-size: 27px; padding: 10px 20px; border-radius: 999px;
-    background: #e8efff; color: #1f459c; border: 1px solid #c9d8fb;
+    display: flex; flex-direction: column; gap: 4px;
+    padding: 14px 22px; border-radius: 16px;
+    background: #e8efff; border: 1px solid #c9d8fb;
   }
+  .doc-name { font-size: 27px; font-weight: 700; color: #1f459c; }
+  .doc-kind { font-size: 20px; letter-spacing: .08em; text-transform: uppercase; color: #5b76b8; }
+
   .facts { margin: 0; padding: 0; list-style: none; }
   .facts li { font-size: 28px; line-height: 1.45; margin-bottom: 18px; padding-left: 30px; position: relative; }
   .facts li::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: #d9a520; position: absolute; left: 0; top: 14px; }
   .facts b { font-weight: 700; }
+
   mark.db { background: #f2d27a; color: #241c07; border-radius: 6px; padding: 0 6px; }
   mark.kb { background: #bcd3ff; color: #0d1c38; border-radius: 6px; padding: 0 6px; }
+
   .legend { display: flex; gap: 18px; margin-top: 40px; font-size: 24px; color: #55534a; }
   .legend span { padding: 8px 18px; border-radius: 8px; }
   .chip-db { background: #f2d27a; color: #241c07; }
@@ -49,13 +69,22 @@
 </style>
 </head>
 <body>
-  <div class="kicker">inbox-pipeline · пример обработки обращения</div>
   <h1>Как формируется ответ</h1>
-  <p class="sub">Письмо клиента → правила страхования и данные из базы → готовый ответ</p>
+  <p class="sub">Пример обработки одного обращения</p>
+
+  <div class="flow">
+    <span class="step s-letter">Письмо клиента</span>
+    <span class="arr">→</span>
+    <span class="step s-kb">База знаний</span>
+    <span class="arr">→</span>
+    <span class="step s-db">База данных</span>
+    <span class="arr">→</span>
+    <span class="step s-answer">Ответ клиенту</span>
+  </div>
 
   <section class="card letter">
     <div class="label">1 · Письмо клиента</div>
-    <p class="text">Добрый день! 12.12.2026 попал в ДТП на Ленинградском шоссе: въехал в меня автомобиль при перестроении.
+    <p class="text">Добрый день! 12.12.2026 попал в ДТП на Ленинградском шоссе: в меня въехал автомобиль, когда я перестраивался.
     Полис ОСАГО ПГ-104573. Ущерб по предварительной оценке 85 000 рублей. Европротокол и фотографии повреждений прилагаю.
     Прошу перечислить выплату на карту.</p>
   </section>
@@ -64,19 +93,19 @@
 
   <div class="row">
     <section class="card kb">
-      <div class="label">2 · База знаний</div>
-      <p class="lead">Поиск нашёл три раздела правил:</p>
+      <div class="label">2 · База знаний (документы)</div>
+      <p class="lead">Поиск в базе знаний нашёл три документа:</p>
       <ul class="chips">
-        <li>Документы по ДТП</li>
-        <li>Сроки рассмотрения</li>
-        <li>Выплата</li>
+        <li><span class="doc-name">ДТП</span><span class="doc-kind">документ</span></li>
+        <li><span class="doc-name">Сроки рассмотрения</span><span class="doc-kind">документ</span></li>
+        <li><span class="doc-name">Выплата</span><span class="doc-kind">документ</span></li>
       </ul>
-      <p class="text">Оттуда берём состав документов, срок 20 рабочих дней и порядок перечисления выплаты.</p>
+      <p class="text">Из них берём состав документов, срок 20 рабочих дней и порядок перечисления выплаты.</p>
     </section>
 
     <section class="card db">
-      <div class="label">3 · База данных SQL</div>
-      <p class="lead">Проверили полис и заявление:</p>
+      <div class="label">3 · База данных (SQL)</div>
+      <p class="lead">Сделали запрос по номеру полиса из письма и нашли:</p>
       <ul class="facts">
         <li><b>Полис ПГ-104573</b> — действует до 30.06.2027</li>
         <li><b>Заявление З-00231</b> — на рассмотрении</li>
@@ -88,13 +117,13 @@
   <div class="arrow">↓</div>
 
   <section class="card answer">
-    <div class="label">4 · Готовый ответ клиенту</div>
-    <p class="text">Добрый день, Сергей! Ваше заявление принято: заявлению о страховом возмещении присвоен номер
-    <mark class="db">З-00231</mark>, статус — «<mark class="db">на рассмотрении</mark>». По правилам, раздел
-    «<mark class="kb">Документы по ДТП</mark>», дополнительно необходимы копия паспорта, свидетельство о регистрации
-    транспортного средства и банковские реквизиты — выплата перечисляется только на счёт, наличными не производится.
-    После получения полного комплекта документов заявление рассматривается в течение
-    <mark class="kb">20 рабочих дней</mark> (по правилам, раздел «<mark class="kb">Сроки рассмотрения</mark>»).</p>
+    <div class="label">4 · Ответ клиенту</div>
+    <p class="text">Добрый день, Сергей!<br>
+    Ваше заявление принято: заявлению о страховом возмещении присвоен номер <mark class="db">З-00231</mark>, статус — «<mark class="db">на рассмотрении</mark>».
+    По правилам, раздел «<mark class="kb">Документы по ДТП</mark>», дополнительно необходимы копия паспорта, свидетельство о регистрации
+    транспортного средства и банковские реквизиты — выплата перечисляется только на счёт, наличными не производится.<br>
+    После получения полного комплекта документов заявление рассматривается в течение <mark class="kb">20 рабочих дней</mark>
+    (по правилам, раздел «<mark class="kb">Сроки рассмотрения</mark>»).</p>
   </section>
 
   <div class="legend">
