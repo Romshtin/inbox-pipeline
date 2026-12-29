@@ -41,7 +41,9 @@ TEMPLATE_HEAD = """<!doctype html>
   .r {{ background: #e05a4f; }} .y {{ background: #e0b64f; }} .g {{ background: #56b46a; }}
   .title {{ margin-left: 10px; }}
   .legend {{ font-size: 12px; color: #9a9a90; margin: 0 0 14px; }}
-  .legend mark {{ padding: 1px 5px; border-radius: 3px; }}
+  .chip {{ padding: 1px 7px; border-radius: 3px; margin-right: 8px; }}
+  .chip.db {{ background: #e0b64f; color: #17130a; }}
+  .chip.kb {{ background: #6fb3ff; color: #08121f; }}
   pre {{ margin: 0; font-size: 14px; line-height: 1.5;
          white-space: pre-wrap; word-break: break-word; }}
   .prompt {{ color: #6fb3ff; }} .cmd {{ color: #f0e6c8; }}
@@ -57,8 +59,8 @@ TEMPLATE_HEAD = """<!doctype html>
   </div>
   <div class="legend">
     подсветка:
-    <mark class="db">жёлтый</mark> — из базы данных клиента ·
-    <mark class="kb">синий</mark> — из базы знаний (правила)
+    <span class="chip db">жёлтый — из базы данных SQL</span>
+    <span class="chip kb">синий — из базы знаний (документы)</span>
   </div>
 <pre><span class="prompt">PS D:\\CC\\AI\\inbox-pipeline&gt;</span> <span class="cmd">python -m inbox_pipeline process docs\\demo</span>
 """
@@ -100,8 +102,8 @@ def _block_tokens(lines: list[str]) -> tuple[set[str], set[str]]:
 
     for line in lines:
         stripped = line.strip()
-        if stripped.startswith("из документов:"):
-            value = stripped.split("из документов:", 1)[1]
+        if stripped.startswith("база знаний (документы):"):
+            value = stripped.split("база знаний (документы):", 1)[1]
             for part in value.split(";"):
                 section = part.split("·")[-1].strip()
                 if section:
@@ -125,12 +127,12 @@ def _render_block(header: str, body: list[str]) -> str:
     out = [html.escape(header)]
     for line in body:
         stripped = line.strip()
-        if stripped.startswith("из документов:"):
-            value = html.escape(stripped.split("из документов:", 1)[1])
-            out.append(f'  <span class="kb-label">из документов:</span> {value}')
-        elif stripped.startswith("из базы:"):
-            value = html.escape(stripped.split("из базы:", 1)[1])
-            out.append(f'  <span class="db-label">из базы:</span>       {value}')
+        if stripped.startswith("база знаний (документы):"):
+            value = html.escape(stripped.split("база знаний (документы):", 1)[1])
+            out.append(f'  <span class="kb-label">база знаний (документы):</span> {value}')
+        elif stripped.startswith("база данных SQL:"):
+            value = html.escape(stripped.split("база данных SQL:", 1)[1])
+            out.append(f'  <span class="db-label">база данных SQL:</span>         {value}')
         elif stripped.startswith("ответ:"):
             value = stripped.split("ответ:", 1)[1].lstrip()
             out.append("  ответ:       " + _highlight(value, db_tokens, kb_tokens))

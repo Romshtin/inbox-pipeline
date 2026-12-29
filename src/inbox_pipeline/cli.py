@@ -103,9 +103,9 @@ def _process(folder: Path, limit: int | None, batch: bool) -> int:
         db = sources.get("db") or []
         if kb:
             kb_text = "; ".join(f"{item['source']} · {item['section']}" for item in kb)
-            print(f"  из документов: {kb_text}")
+            print(f"  база знаний (документы): {kb_text}")
         if db:
-            print(f"  из базы:       {'; '.join(db)}")
+            print(f"  база данных SQL:         {'; '.join(db)}")
 
         print(f"  ответ:       {result['reply']}")
 
