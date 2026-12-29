@@ -82,6 +82,16 @@ def finalize(payload: dict) -> dict:
         )
         reasons.append("модель вернула пустой ответ")
 
+    # Происхождение данных: что взято из правил, что из базы клиентов.
+    knowledge = payload.get("knowledge") or []
+    facts = payload.get("facts") or {}
+    db_bits: list[str] = []
+    if facts.get("policy"):
+        policy = facts["policy"]
+        db_bits.append(f"полис {policy['number']} ({policy['status']})")
+    for claim in facts.get("claims") or []:
+        db_bits.append(f"заявление {claim['number']} ({claim['status']})")
+
     return {
         "source": payload["source"],
         "dedupe_key": payload["dedupe_key"],
@@ -92,4 +102,15 @@ def finalize(payload: dict) -> dict:
         "reply": reply,
         "needs_manual": bool(reasons),
         "manual_reasons": reasons,
+        "sources": {
+            "kb": [
+                {
+                    "source": chunk.get("source", ""),
+                    "section": chunk.get("section", ""),
+                    "score": chunk.get("score"),
+                }
+                for chunk in knowledge
+            ],
+            "db": db_bits,
+        },
     }

@@ -306,6 +306,28 @@ def test_unknown_policy_in_base_goes_to_manual() -> None:
     assert "полис не найден в базе" in result["manual_reasons"]
 
 
+def test_finalize_reports_sources() -> None:
+    classification = Classification(
+        type=TicketType.POLICY, confidence=0.95, summary="продление"
+    )
+    payload = _payload(
+        classification,
+        PolicyFields(policy_number="ПГ-330915", request="продлить", question="как?"),
+    )
+    payload["knowledge"] = [
+        {"source": "osago.md", "section": "Продление и изменение полиса", "score": 0.71}
+    ]
+    payload["facts"] = {
+        "policy": {"number": "ПГ-330915", "status": "действует"},
+        "claims": [],
+    }
+
+    result = finalize(payload)
+
+    assert result["sources"]["kb"][0]["section"] == "Продление и изменение полиса"
+    assert "ПГ-330915" in result["sources"]["db"][0]
+
+
 def test_empty_reply_gets_fallback_and_manual_flag() -> None:
     classification = Classification(
         type=TicketType.POLICY, confidence=0.95, summary="продление"

@@ -97,6 +97,16 @@ def _process(folder: Path, limit: int | None, batch: bool) -> int:
         print(f"  поля:        {result['fields']}")
         print(f"  на проверку: {'да' if result['needs_manual'] else 'нет'}"
               f" {result['manual_reasons'] or ''}")
+
+        sources = result.get("sources") or {}
+        kb = sources.get("kb") or []
+        db = sources.get("db") or []
+        if kb:
+            kb_text = "; ".join(f"{item['source']} · {item['section']}" for item in kb)
+            print(f"  из документов: {kb_text}")
+        if db:
+            print(f"  из базы:       {'; '.join(db)}")
+
         print(f"  ответ:       {result['reply']}")
 
         ticket_id = save_ticket(conn, result)
