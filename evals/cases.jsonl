@@ -1,0 +1,18 @@
+{"file": "inbox/dtp_claim.eml", "expect_type": "claim", "expect_policy": "ПГ-104573", "expect_manual": false, "expect_fields": {"event_type": "дтп"}}
+{"file": "inbox/property_claim.txt", "expect_type": "claim", "expect_policy": "ПГ-201188", "expect_manual": true, "expect_fields": {"event_type": "затопление"}}
+{"file": "inbox/status.eml", "expect_type": "status", "expect_policy": "ПГ-104573", "expect_manual": false, "expect_fields": {"claim_number": "З-00231"}}
+{"file": "inbox/policy_question.txt", "expect_type": "policy", "expect_policy": "ПГ-330915", "expect_manual": false}
+{"file": "inbox/complaint.eml", "expect_type": "complaint", "expect_policy": "ПГ-104573", "expect_manual": true, "expect_fields": {"claim_number": "З-00231"}}
+{"file": "inbox/spam.txt", "expect_type": "other", "expect_policy": null, "expect_manual": true}
+{"file": "inbox/fire_claim.eml", "expect_type": "claim", "expect_policy": "ПГ-412908", "expect_manual": true, "expect_fields": {"event_type": "пожар"}}
+{"file": "inbox/theft_claim.txt", "expect_type": "claim", "expect_policy": "ПГ-509113", "expect_manual": false, "expect_fields": {"event_type": "кража"}}
+{"file": "inbox/kasko_question.eml", "expect_type": "policy", "expect_policy": "ПГ-660217", "expect_manual": false}
+{"file": "inbox/status_second.eml", "expect_type": "status", "expect_policy": "ПГ-201188", "expect_manual": false, "expect_fields": {"claim_number": "З-00418"}}
+{"file": "inbox/dms_renewal.txt", "expect_type": "policy", "expect_policy": "ПГ-770021", "expect_manual": false}
+{"file": "inbox/refusal_complaint.eml", "expect_type": "complaint", "expect_policy": "ПГ-412908", "expect_manual": true, "expect_fields": {"claim_number": "З-00307"}}
+{"file": "inbox/claim_no_docs.eml", "expect_type": "claim", "expect_policy": "ПГ-660217", "expect_manual": true}
+{"file": "inbox/franchise_question.txt", "expect_type": "policy", "expect_policy": "ПГ-509113", "expect_manual": false}
+{"file": "inbox/loan_spam.txt", "expect_type": "other", "expect_policy": null, "expect_manual": true}
+{"file": "inbox/claim_no_policy.eml", "expect_type": "claim", "expect_policy": null, "expect_manual": true, "expect_fields": {"event_type": "затопление"}}
+{"file": "inbox/beneficiary_question.eml", "expect_type": "policy", "expect_policy": "ПГ-770021", "expect_manual": false}
+{"file": "inbox/osago_claim_2.eml", "expect_type": "claim", "expect_policy": "ПГ-330915", "expect_manual": false, "expect_fields": {"event_type": "дтп"}}

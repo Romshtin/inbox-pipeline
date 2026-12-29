@@ -1,0 +1,74 @@
+"""Бизнес-правила: когда заявление нельзя отдавать автоматике.
+
+Здесь нет ни LangChain, ни модели — только Python и Pydantic-модели.
+ИНТЕРВЬЮ: это называется «guardrails» / «правила поверх LLM». Модель извлекает
+данные, решение принимает код. Такое решение можно объяснить и покрыть тестом —
+в отличие от «модель сама решит».
+"""
+
+from __future__ import annotations
+
+from .config import settings
+from .models import Classification, TicketType
+
+_POLICY_REQUIRED_TYPES = {
+    TicketType.CLAIM,
+    TicketType.STATUS,
+    TicketType.POLICY,
+    TicketType.COMPLAINT,
+}
+
+
+def finalize(payload: dict) -> dict:
+    """Собрать итоговую запись обращения из результатов шагов цепочки.
+
+    На вход — словарь, который накопили шаги LCEL:
+    text, source, dedupe_key, classification, fields, reply.
+    """
+    classification: Classification = payload["classification"]
+    fields = payload["fields"]
+
+    reasons: list[str] = []
+
+    if classification.confidence < settings.CONFIDENCE_THRESHOLD:
+        reasons.append(
+            f"низкая уверенность классификации ({classification.confidence:.2f} "
+            f"< {settings.CONFIDENCE_THRESHOLD})"
+        )
+
+    if (
+        classification.type in _POLICY_REQUIRED_TYPES
+        and not getattr(fields, "policy_number", None)
+    ):
+        reasons.append("не найден номер полиса")
+
+    if classification.type == TicketType.CLAIM:
+        amount = getattr(fields, "damage_amount_rub", None) or 0
+        if amount > settings.CLAIM_MANUAL_LIMIT_RUB:
+            reasons.append(
+                f"сумма ущерба {amount} ₽ выше лимита "
+                f"{settings.CLAIM_MANUAL_LIMIT_RUB} ₽ — нужен андеррайтинг"
+            )
+        if not getattr(fields, "event_date", None):
+            reasons.append("не указана дата страхового события")
+        if not getattr(fields, "documents_mentioned", None):
+            reasons.append("клиент не упомянул ни одного документа")
+
+    if classification.type == TicketType.COMPLAINT:
+        # Жалобы всегда идут человеку — это политика компании, а не недоверие к модели.
+        reasons.append("жалоба — обязательная ручная обработка")
+
+    if classification.type == TicketType.OTHER:
+        reasons.append("тип обращения не распознан")
+
+    return {
+        "source": payload["source"],
+        "dedupe_key": payload["dedupe_key"],
+        "type": classification.type.value,
+        "confidence": classification.confidence,
+        "summary": classification.summary,
+        "fields": fields.model_dump(),
+        "reply": str(payload["reply"]).strip(),
+        "needs_manual": bool(reasons),
+        "manual_reasons": reasons,
+    }

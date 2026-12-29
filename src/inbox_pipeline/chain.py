@@ -1,0 +1,254 @@
+"""Ядро проекта: LCEL-цепочка «письмо → тип → поля → черновик ответа → решение».
+
+Читать этот файл сверху вниз — здесь вся «магия» LangChain, которой пугают
+на собеседованиях. На деле это конвейер:
+
+    classify → [ветка по типу] extract → reply → finalize
+
+Где LangChain, а где нет:
+  * LangChain — каждый шаг, внутри которого вызывается модель (classify,
+    extract, reply). Там же — промпты, парсеры, ветвление, fallback.
+  * Обычный Python — чтение файла (ingest.py), бизнес-правила (rules.py),
+    запись в SQLite (store.py).
+"""
+
+from __future__ import annotations
+
+import json
+
+from langchain_core.output_parsers import JsonOutputParser, StrOutputParser
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.runnables import (
+    Runnable,
+    RunnableBranch,
+    RunnableLambda,
+    RunnablePassthrough,
+)
+from pydantic import BaseModel
+
+from .llm import build_llm, with_schema
+from .models import (
+    ClaimFields,
+    Classification,
+    ComplaintFields,
+    OtherFields,
+    PolicyFields,
+    StatusFields,
+    TicketType,
+)
+from .rules import finalize
+
+# ---------------------------------------------------------------------------
+# Промпты
+# ---------------------------------------------------------------------------
+
+CLASSIFY_SYSTEM = """Ты — оператор страховой компании «ПолисГарант».
+Определи тип обращения клиента.
+
+Типы:
+- claim — заявление о страховом случае (ДТП, затопление, пожар, кража,
+  повреждение имущества), клиент просит выплату;
+- status — хочет узнать статус уже поданного заявления или выплаты;
+- policy — вопрос по полису: продление, изменение, расторжение, условия;
+- complaint — жалуется на сроки, сумму выплаты или отказ;
+- other — спам, реклама, не про страхование.
+
+confidence — твоя уверенность в типе от 0 до 1. Если текст двусмысленный,
+ставь ниже 0.6. Не завышай: честная низкая уверенность полезнее ошибки."""
+
+CLAIM_SYSTEM = """Извлеки данные из заявления о страховом случае.
+Номер полиса — формат ПГ-123456. Дату события приводи к формату ГГГГ-ММ-ДД.
+Сумму указывай только если клиент назвал её явно, в рублях.
+Если событие названо словами (ДТП, затопление, пожар, кража) — обязательно
+заполни event_type, это не необязательное поле.
+В documents_mentioned перечисли все документы, которые клиент упомянул
+(европротокол, справка ГИБДД, акт управляющей компании, фото повреждений).
+Не более пяти пунктов, без повторов. Если документы не упомянуты — оставь
+список пустым, не придумывай их.
+Не выдумывай: чего нет в тексте — null."""
+
+STATUS_SYSTEM = """Извлеки данные из вопроса о статусе заявления.
+Не выдумывай: чего нет в тексте — null."""
+
+POLICY_SYSTEM = """Извлеки данные из вопроса по полису.
+Не выдумывай: чего нет в тексте — null."""
+
+COMPLAINT_SYSTEM = """Извлеки данные из жалобы клиента страховой компании.
+Не выдумывай: чего нет в тексте — null."""
+
+REPLY_SYSTEM = """Ты — оператор страховой компании «ПолисГарант».
+Напиши короткий вежливый ответ клиенту на русском: 2–4 предложения.
+
+- Заявление (claim): подтверди приём и перечисли, каких документов не хватает,
+  если список документов пуст или явно неполный. Упоминай только те документы,
+  которые есть или которых действительно не хватает по типу события; не
+  придумывай подробностей дела, которых нет в письме и полях.
+- Статус или вопрос по полису: ответь по существу на основании извлечённых полей.
+  Не сообщай о «недостающих документах», если в полях об этом ничего нет.
+- Жалоба: извинись и сообщи, что обращение передано руководителю отдела
+  урегулирования убытков.
+- Не по теме: коротко скажи, что не можем помочь по этому вопросу.
+
+Не обещай суммы и сроки выплат, которых нет в данных.
+Не упоминай, что ты ИИ или бот."""
+
+# Хвост для запасного, «голого JSON» пути.
+JSON_SUFFIX = """
+
+Верни ТОЛЬКО JSON по схеме ниже. Без markdown-обёрток, без пояснений.
+Схема:
+{schema_hint}"""
+
+
+def _schema_hint(schema: type[BaseModel]) -> str:
+    """JSON-схема Pydantic-модели — её модель читает как инструкцию по формату."""
+    return json.dumps(schema.model_json_schema(), ensure_ascii=False, indent=2)
+
+
+# ---------------------------------------------------------------------------
+# Шаг с моделью + страховка
+# ---------------------------------------------------------------------------
+
+
+def _structured_step(
+    llm: Runnable,
+    system: str,
+    schema: type[BaseModel],
+    step_name: str | None = None,
+) -> Runnable:
+    """Один шаг «промпт → модель → объект Python по схеме».
+
+    LANGCHAIN: `with_structured_output(Схема)` — главная вещь, которую спрашивают.
+    Модель просят вернуть JSON, совпадающий с Pydantic-схемой (через function/tool
+    calling или JSON-режим), и LangChain сам превращает ответ в объект `schema`.
+
+    ИНТЕРВЬЮ: «structured output» = типизированный ответ вместо строки; следующий
+    шаг получает проверенные поля, а не текст, который надо угадывать регулярками.
+    """
+    prompt = ChatPromptTemplate.from_messages(
+        [
+            ("system", system),
+            ("human", "{text}"),
+        ]
+    )
+
+    primary = prompt | with_schema(llm, schema)
+    if step_name:
+        # Метка для трейсера: она должна стоять на самой цепочке, иначе
+        # обёртка with_fallbacks перекроет имя.
+        primary = primary.with_config(
+            run_name=step_name, metadata={"step": step_name}
+        )
+
+    # LANGCHAIN: запасной путь. Локальные модели иногда не умеют tool calling
+    # или возвращают JSON не по схеме. Тогда просим голый JSON, парсим
+    # JsonOutputParser'ом и валидируем Pydantic'ом.
+    # ИНТЕРВЬЮ: «`.with_fallbacks([...])` — если основной путь упал, идём по
+    # резервному»; это стандартная прод-страховка, а не костыль.
+    json_prompt = ChatPromptTemplate.from_messages(
+        [
+            ("system", system + JSON_SUFFIX),
+            ("human", "{text}"),
+        ]
+    ).partial(schema_hint=_schema_hint(schema))
+
+    fallback = json_prompt | llm | JsonOutputParser() | RunnableLambda(schema.model_validate)
+
+    return primary.with_fallbacks([fallback])
+
+
+def _is(ticket_type: TicketType):
+    """Условие для ветвления: у нас уже есть classification — сверяем тип."""
+    return lambda payload: payload["classification"].type == ticket_type
+
+
+def _reply_step(llm: Runnable) -> Runnable:
+    """Черновик ответа клиенту. Отдельный шаг, чтобы его можно было менять
+    независимо от извлечения полей (тон, шаблон, язык)."""
+    prompt = ChatPromptTemplate.from_messages(
+        [
+            ("system", REPLY_SYSTEM),
+            (
+                "human",
+                "Письмо клиента:\n{text}\n\n"
+                "Тип: {ticket_type}\n"
+                "Извлечённые поля: {fields}",
+            ),
+        ]
+    )
+    # Готовим переменные для промпта из того, что накопили предыдущие шаги.
+    return (
+        RunnablePassthrough.assign(
+            ticket_type=lambda p: p["classification"].type.value,
+            fields=lambda p: p["fields"].model_dump_json(ensure_ascii=False),
+        )
+        | prompt
+        | llm
+        | StrOutputParser()  # LANGCHAIN: StrOutputParser — AIMessage → строка
+    )
+
+
+# ---------------------------------------------------------------------------
+# Сборка пайплайна
+# ---------------------------------------------------------------------------
+
+
+def build_pipeline(llm: Runnable | None = None) -> Runnable:
+    """Собрать всю цепочку. `llm` можно подменить — удобно для тестов."""
+    llm = llm or build_llm()
+
+    classify = _structured_step(llm, CLASSIFY_SYSTEM, Classification, "classify")
+
+    # LANGCHAIN: RunnableBranch — ветвление, как if/elif.
+    # ИНТЕРВЬЮ: «в LangChain цепочка не обязана быть линейной: RunnableBranch
+    # ветвит по условию, RunnableParallel запускает шаги параллельно. Циклы,
+    # состояние и паузы на человека — это уже LangGraph, а не chain».
+    extract = RunnableBranch(
+        (
+            _is(TicketType.CLAIM),
+            _structured_step(llm, CLAIM_SYSTEM, ClaimFields, "extract"),
+        ),
+        (
+            _is(TicketType.STATUS),
+            _structured_step(llm, STATUS_SYSTEM, StatusFields, "extract"),
+        ),
+        (
+            _is(TicketType.POLICY),
+            _structured_step(llm, POLICY_SYSTEM, PolicyFields, "extract"),
+        ),
+        (
+            _is(TicketType.COMPLAINT),
+            _structured_step(llm, COMPLAINT_SYSTEM, ComplaintFields, "extract"),
+        ),
+        # default — спам и всё неопознанное: модель не зовём вовсе.
+        RunnableLambda(lambda _payload: OtherFields()),
+    )
+
+    reply = _reply_step(llm)
+
+    # LANGCHAIN: LCEL (LangChain Expression Language) — запись цепочки через `|`.
+    # Каждый элемент справа от `|` получает выход предыдущего. Все элементы —
+    # Runnable, поэтому у цепочки тоже есть `.invoke()`, `.batch()`, `.stream()`.
+    #
+    # RunnablePassthrough.assign(key=step) — «добавь к словарю новый ключ,
+    # посчитанный шагом, остальное пропусти как есть». Так по шагам накапливается
+    # результат, и каждый следующий шаг видит всё, что собрали раньше.
+    #
+    # ИНТЕРВЬЮ: «LCEL — декларативная композиция; цепочка сама поддерживает
+    # batch, streaming и async, потому что это Runnable, а не набор функций».
+    return (
+        RunnablePassthrough.assign(
+            classification=classify.with_config(
+                run_name="classify", metadata={"step": "classify"}
+            )
+        )
+        | RunnablePassthrough.assign(
+            fields=extract.with_config(run_name="extract", metadata={"step": "extract"})
+        )
+        | RunnablePassthrough.assign(
+            reply=reply.with_config(run_name="reply", metadata={"step": "reply"})
+        )
+        | RunnableLambda(finalize).with_config(
+            run_name="finalize", metadata={"step": "finalize"}
+        )
+    )

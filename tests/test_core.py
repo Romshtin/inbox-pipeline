@@ -1,0 +1,239 @@
+"""Юнит-тесты ядра: разбор файлов, дедупликация, бизнес-правила.
+
+Модель здесь не нужна — тесты идут без Ollama и проверяют то, что должно
+работать детерминированно. ИНТЕРВЬЮ: «LLM-шаги тестируем eval-набором,
+а обычный код — юнит-тестами» — это правильный ответ на вопрос
+«как вы тестируете LLM-приложение».
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
+
+from inbox_pipeline.ingest import IncomingMessage, read_message
+from inbox_pipeline.models import (
+    ClaimFields,
+    Classification,
+    ComplaintFields,
+    StatusFields,
+    TicketType,
+)
+from inbox_pipeline.rules import finalize
+from inbox_pipeline.store import connect, save_ticket
+from inbox_pipeline.tracing import JsonlTracer
+
+INBOX = Path(__file__).resolve().parent.parent / "inbox"
+
+
+def _payload(classification: Classification, fields, reply: str = "Здравствуйте!") -> dict:
+    return {
+        "text": "текст",
+        "source": "test.eml",
+        "dedupe_key": "dedupe",
+        "classification": classification,
+        "fields": fields,
+        "reply": reply,
+    }
+
+
+# --- ingest ---------------------------------------------------------------
+
+
+def test_dedupe_key_ignores_case_and_spaces() -> None:
+    first = IncomingMessage(source="a", subject="Где полис", sender="", body="Полис  ПГ-104573")
+    second = IncomingMessage(source="b", subject="где полис", sender="", body="полис пг-104573")
+    assert first.dedupe_key == second.dedupe_key
+
+
+def test_read_eml(tmp_path: Path) -> None:
+    path = tmp_path / "letter.eml"
+    path.write_bytes(
+        (
+            "From: Клиент <c@example.com>\n"
+            "Subject: Вопрос по полису\n"
+            "MIME-Version: 1.0\n"
+            'Content-Type: text/plain; charset="utf-8"\n'
+            "\n"
+            "Здравствуйте, полис ПГ-330915.\n"
+        ).encode("utf-8")
+    )
+
+    message = read_message(path)
+
+    assert message.subject == "Вопрос по полису"
+    assert "ПГ-330915" in message.body
+    assert "ПГ-330915" in message.text
+
+
+# --- store ----------------------------------------------------------------
+
+
+def test_store_deduplicates(tmp_path: Path) -> None:
+    conn = connect(tmp_path / "db.sqlite")
+    classification = Classification(type=TicketType.POLICY, confidence=0.9, summary="продление")
+    from inbox_pipeline.models import PolicyFields
+
+    result = finalize(_payload(classification, PolicyFields(policy_number="ПГ-330915",
+                                                           request="продлить",
+                                                           question="как?")))
+
+    first_id = save_ticket(conn, result)
+    second_id = save_ticket(conn, result)
+
+    assert first_id is not None
+    assert second_id is None  # дубликат отсечён UNIQUE-индексом
+    assert conn.execute("SELECT COUNT(*) FROM tickets").fetchone()[0] == 1
+
+
+# --- rules ----------------------------------------------------------------
+
+
+def test_small_claim_with_documents_is_auto() -> None:
+    classification = Classification(type=TicketType.CLAIM, confidence=0.9, summary="ДТП")
+    fields = ClaimFields(
+        policy_number="ПГ-104573",
+        event_type="ДТП",
+        event_date="12.12.2026",
+        damage_amount_rub=85_000,
+        documents_mentioned=["европротокол"],
+    )
+
+    result = finalize(_payload(classification, fields))
+
+    assert result["needs_manual"] is False
+    assert result["fields"]["event_date"] == "2026-12-12"  # дата нормализована
+
+
+def test_large_claim_goes_to_manual() -> None:
+    classification = Classification(type=TicketType.CLAIM, confidence=0.9, summary="затопление")
+    fields = ClaimFields(
+        policy_number="ПГ-201188",
+        event_type="затопление",
+        event_date="2026-11-25",
+        damage_amount_rub=340_000,
+        documents_mentioned=["акт УК"],
+    )
+
+    result = finalize(_payload(classification, fields))
+
+    assert result["needs_manual"] is True
+    assert any("лимит" in reason for reason in result["manual_reasons"])
+
+
+def test_claim_without_documents_goes_to_manual() -> None:
+    classification = Classification(type=TicketType.CLAIM, confidence=0.9, summary="кража")
+    fields = ClaimFields(policy_number="ПГ-104573", event_date="2026-12-01")
+
+    result = finalize(_payload(classification, fields))
+
+    assert result["needs_manual"] is True
+    assert any("документ" in reason for reason in result["manual_reasons"])
+
+
+def test_complaint_always_manual() -> None:
+    classification = Classification(type=TicketType.COMPLAINT, confidence=0.99, summary="сумма")
+    fields = ComplaintFields(policy_number="ПГ-104573", what_happened="занизили выплату")
+
+    result = finalize(_payload(classification, fields))
+
+    assert result["needs_manual"] is True
+
+
+def test_status_without_policy_goes_to_manual() -> None:
+    classification = Classification(type=TicketType.STATUS, confidence=0.95, summary="статус")
+    fields = StatusFields(claim_number="З-00231", question="где выплата?")
+
+    result = finalize(_payload(classification, fields))
+
+    assert result["needs_manual"] is True
+    assert "полис" in " ".join(result["manual_reasons"])
+
+
+def test_low_confidence_goes_to_manual() -> None:
+    classification = Classification(type=TicketType.POLICY, confidence=0.3, summary="неясно")
+    from inbox_pipeline.models import PolicyFields
+
+    result = finalize(
+        _payload(classification, PolicyFields(policy_number="ПГ-330915",
+                                             request="неясно", question="неясно"))
+    )
+
+    assert result["needs_manual"] is True
+
+
+# --- tracing --------------------------------------------------------------
+
+
+def test_tracer_writes_step_name_and_duration(tmp_path: Path, monkeypatch) -> None:
+    import inbox_pipeline.tracing as tracing_mod
+
+    path = tmp_path / "traces.jsonl"
+    tracer = JsonlTracer(path, "letter.eml")
+    run_id = uuid4()
+
+    ticks = iter([100.0, 100.5])  # 500 мс между стартом и концом шага
+    monkeypatch.setattr(tracing_mod.time, "perf_counter", lambda: next(ticks))
+
+    tracer.on_chain_start({"name": "classify"}, {"text": "..."}, run_id=run_id)
+    tracer.on_chain_end({"classification": "claim"}, run_id=run_id)
+
+    lines = path.read_text(encoding="utf-8").splitlines()
+
+    assert len(lines) == 1
+    assert '"name": "classify"' in lines[0]
+    assert '"ok": true' in lines[0]
+    assert '"source": "letter.eml"' in lines[0]
+
+
+def test_summarize_aggregates_steps_and_tokens() -> None:
+    from types import SimpleNamespace
+
+    from inbox_pipeline.tracing import summarize
+
+    first = SimpleNamespace(
+        events=[
+            {"event": "chain", "name": "classify", "ok": True, "ms": 100},
+            {"event": "llm", "ok": True, "tokens": {"input_tokens": 10, "output_tokens": 5}},
+        ]
+    )
+    second = SimpleNamespace(
+        events=[
+            {"event": "chain", "name": "classify", "ok": True, "ms": 300},
+            {"event": "chain", "name": "reply", "ok": True, "ms": 200},
+        ]
+    )
+
+    summary = summarize([first, second])
+
+    assert summary["steps"]["classify"] == {"count": 2, "avg_ms": 200, "total_ms": 400}
+    assert summary["steps"]["reply"]["count"] == 1
+    assert summary["tokens_in"] == 10
+    assert summary["tokens_out"] == 5
+
+
+def test_claim_documents_are_deduplicated_and_capped() -> None:
+    fields = ClaimFields(
+        documents_mentioned=[
+            "акт УК",
+            "Акт УК",
+            "",
+            "фото",
+            "справка",
+            "полис",
+            "паспорт",
+            "лишний",
+        ]
+    )
+
+    assert fields.documents_mentioned == ["акт УК", "фото", "справка", "полис", "паспорт"]
+
+
+def test_estimate_cost() -> None:
+    from inbox_pipeline.tracing import estimate_cost
+
+    assert estimate_cost(1_000_000, 0, 0.15, 0.60) == pytest.approx(0.15)
+    assert estimate_cost(0, 2_000_000, 0.15, 0.60) == pytest.approx(1.20)
+    assert estimate_cost(500_000, 250_000, 0.15, 0.60) == pytest.approx(0.075 + 0.15)
