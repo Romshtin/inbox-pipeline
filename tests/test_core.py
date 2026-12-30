@@ -13,17 +13,19 @@ from uuid import uuid4
 
 import pytest
 
+from inbox_pipeline import chain
 from inbox_pipeline.ingest import IncomingMessage, read_message
 from inbox_pipeline.models import (
     ClaimFields,
     Classification,
     ComplaintFields,
+    OtherFields,
     PolicyFields,
     StatusFields,
     TicketType,
 )
 from inbox_pipeline.rules import finalize
-from inbox_pipeline.store import connect, save_ticket
+from inbox_pipeline.store import connect, save_reply, save_ticket
 from inbox_pipeline.tracing import JsonlTracer
 
 INBOX = Path(__file__).resolve().parent.parent / "inbox"
@@ -472,3 +474,89 @@ def test_empty_reply_gets_fallback_and_manual_flag() -> None:
     assert result["reply"].startswith("Здравствуйте!")
     assert result["needs_manual"] is True
     assert "пустой ответ" in " ".join(result["manual_reasons"])
+
+
+# --- other: без базы знаний и без SQL -------------------------------------
+
+
+class _FakeKB:
+    def __init__(self) -> None:
+        self.queries: list[str] = []
+
+    def search(self, query: str) -> list[dict]:
+        self.queries.append(query)
+        return [{"source": "osago.md", "section": "ДТП", "text": "…", "score": 0.9}]
+
+
+def _other_payload() -> dict:
+    return {
+        "text": "Кредит под 0%! Жмите ссылку.",
+        "source": "spam.txt",
+        "dedupe_key": "d",
+        "classification": Classification(
+            type=TicketType.OTHER, confidence=0.95, summary="реклама"
+        ),
+        "fields": OtherFields(),
+    }
+
+
+def test_other_skips_knowledge_base(monkeypatch) -> None:
+    kb = _FakeKB()
+    monkeypatch.setattr(chain, "get_kb", lambda: kb)
+
+    assert chain._retrieve(_other_payload()) == []
+    assert kb.queries == []
+
+
+def test_other_skips_database_lookup(monkeypatch) -> None:
+    calls: list[tuple] = []
+    monkeypatch.setattr(chain, "lookup_facts", lambda *a, **k: calls.append(a) or {})
+
+    assert chain._lookup(_other_payload()) == {}
+    assert calls == []
+
+
+def test_policy_still_queries_kb_and_db(monkeypatch) -> None:
+    kb = _FakeKB()
+    monkeypatch.setattr(chain, "get_kb", lambda: kb)
+    monkeypatch.setattr(
+        chain, "lookup_facts", lambda *a, **k: {"policy": {"number": "ПГ-330915"}}
+    )
+    payload = {
+        "text": "Хочу продлить полис ПГ-330915",
+        "source": "policy.eml",
+        "dedupe_key": "d2",
+        "classification": Classification(
+            type=TicketType.POLICY, confidence=0.9, summary="продление"
+        ),
+        "fields": PolicyFields(policy_number="ПГ-330915", request="продлить", question="как?"),
+        "sender": "client@example.com",
+    }
+
+    chunks = chain._retrieve(payload)
+    facts = chain._lookup(payload)
+
+    assert kb.queries and chunks[0]["section"] == "ДТП"
+    assert facts["policy"]["number"] == "ПГ-330915"
+
+
+# --- replies/ -------------------------------------------------------------
+
+
+def test_save_reply_writes_file(tmp_path: Path) -> None:
+    classification = Classification(type=TicketType.POLICY, confidence=0.95, summary="продление")
+    result = finalize(
+        _payload(
+            classification,
+            PolicyFields(policy_number="ПГ-330915", request="продлить", question="как?"),
+            reply="Здравствуйте! Полис можно продлить.",
+        )
+    )
+
+    path = save_reply(tmp_path / "replies", 7, result)
+
+    assert path.name == "007-test.txt"
+    text = path.read_text(encoding="utf-8")
+    assert "Заявка #7" in text
+    assert "Источник: test.eml" in text
+    assert "Полис можно продлить." in text

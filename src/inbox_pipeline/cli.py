@@ -11,7 +11,7 @@ from .chain import build_pipeline
 from .config import settings
 from .ingest import load_inbox
 from .llm import provider_hint
-from .store import connect, save_ticket
+from .store import connect, save_reply, save_ticket
 from .tracing import JsonlTracer, estimate_cost, summarize
 
 
@@ -122,7 +122,8 @@ def _process(folder: Path, limit: int | None, batch: bool) -> int:
         else:
             saved += 1
             manual += int(result["needs_manual"])
-            print(f"  -> сохранено, id={ticket_id}")
+            reply_path = save_reply(settings.REPLIES_DIR, ticket_id, result)
+            print(f"  -> сохранено, id={ticket_id}, ответ: {reply_path.as_posix()}")
 
     print(
         f"\nИтого: сохранено {saved}, дубликатов {skipped}, "

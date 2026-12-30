@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from datetime import datetime
 from pathlib import Path
 
 SCHEMA = """
@@ -57,3 +58,62 @@ def save_ticket(conn: sqlite3.Connection, result: dict) -> int | None:
     )
     conn.commit()
     return cursor.lastrowid if cursor.rowcount else None
+
+
+def reply_filename(ticket_id: int, source: str) -> str:
+    """Имя файла ответа: номер заявки + имя исходного письма."""
+    stem = Path(source).stem.strip() or "ticket"
+    return f"{ticket_id:03d}-{stem}.txt"
+
+
+def format_reply(
+    *,
+    ticket_id: int,
+    source: str,
+    ticket_type: str,
+    confidence: float,
+    needs_manual: bool,
+    manual_reasons: list[str],
+    reply: str,
+    created_at: str | None = None,
+) -> str:
+    """Текст файла ответа: шапка для человека + сам ответ клиенту.
+
+    Ответ клиенту отделён чертой, чтобы его можно было скопировать
+    без служебных строк.
+    """
+    stamp = created_at or datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    reasons = "; ".join(manual_reasons) if manual_reasons else "—"
+    return (
+        f"Заявка #{ticket_id}\n"
+        f"Источник: {source}\n"
+        f"Тип: {ticket_type} · уверенность {confidence:.2f}\n"
+        f"Ручная проверка: {'да' if needs_manual else 'нет'}\n"
+        f"Причины: {reasons}\n"
+        f"Обработано: {stamp}\n"
+        f"\n---\n\n"
+        f"{reply.strip()}\n"
+    )
+
+
+def save_reply(reply_dir: Path, ticket_id: int, result: dict) -> Path:
+    """Положить черновик ответа отдельным файлом в `replies/`.
+
+    Файл — копия для человека (проверить и отправить); источник истины всё
+    равно строка в `tickets`. Дубликаты не перезаписывают чужой файл.
+    """
+    reply_dir.mkdir(parents=True, exist_ok=True)
+    path = reply_dir / reply_filename(ticket_id, result["source"])
+    path.write_text(
+        format_reply(
+            ticket_id=ticket_id,
+            source=result["source"],
+            ticket_type=result["type"],
+            confidence=result["confidence"],
+            needs_manual=result["needs_manual"],
+            manual_reasons=result["manual_reasons"],
+            reply=result["reply"],
+        ),
+        encoding="utf-8",
+    )
+    return path

@@ -54,6 +54,8 @@ class Settings(BaseSettings):
     # --- Хранилище ---
     DB_PATH: Path = Path("data/pipeline.db")
     TRACE_PATH: Path = Path("out/traces.jsonl")
+    # Черновики ответов клиентам — по файлу на заявку (копия из БД для человека).
+    REPLIES_DIR: Path = Path("replies")
 
     # --- База знаний и данные клиентов ---
     KB_DIR: Path = Path("knowledge")

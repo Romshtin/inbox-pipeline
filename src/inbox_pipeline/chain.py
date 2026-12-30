@@ -182,6 +182,10 @@ def _is(ticket_type: TicketType):
 
 def _retrieve(payload: dict) -> list[dict]:
     """RAG-шаг: ищем в базе знаний куски, релевантные письму и типу."""
+    # Спам и «не про страхование»: правила страхования к такому письму
+    # отношения не имеют. Не тратим эмбеддинг и поиск по FAISS впустую.
+    if payload["classification"].type == TicketType.OTHER:
+        return []
     kb = get_kb()
     if kb is None:
         return []
@@ -190,6 +194,9 @@ def _retrieve(payload: dict) -> list[dict]:
 
 def _lookup(payload: dict) -> dict:
     """Точный запрос в базу: по номеру полиса, иначе по email отправителя."""
+    # Для other искать нечего: ни полиса, ни заявления там быть не может.
+    if payload["classification"].type == TicketType.OTHER:
+        return {}
     fields = payload["fields"]
     return lookup_facts(
         getattr(fields, "policy_number", None),
