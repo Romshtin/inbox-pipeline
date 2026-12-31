@@ -84,7 +84,10 @@ def finalize(payload: dict) -> dict:
                 f"сумма ущерба {amount} ₽ выше лимита "
                 f"{settings.CLAIM_MANUAL_LIMIT_RUB} ₽ — нужен андеррайтинг"
             )
-        if not getattr(fields, "event_date", None):
+        # Дата не разобрана или позже письма — это не повод звать сотрудника:
+        # клиенту уходит черновик с просьбой уточнить дату (см. `_date_hint`
+        # в chain.py). Сотрудника зовём, только если даты в письме нет вовсе.
+        if not payload.get("date_issue") and not getattr(fields, "event_date", None):
             reasons.append("не указана дата страхового события")
         if not getattr(fields, "documents_mentioned", None):
             reasons.append("клиент не упомянул ни одного документа")
@@ -106,6 +109,12 @@ def finalize(payload: dict) -> dict:
         )
         reasons.append("модель вернула пустой ответ")
 
+    # Пометки: почему ответ просит клиента что-то уточнить. Автоматику
+    # не блокируют (это не manual_reasons), но видны в базе и в файле ответа.
+    notes: list[str] = []
+    if payload.get("date_issue"):
+        notes.append(str(payload["date_issue"]))
+
     # Происхождение данных: что взято из правил, что из базы клиентов.
     knowledge = payload.get("knowledge") or []
     facts = payload.get("facts") or {}
@@ -126,6 +135,7 @@ def finalize(payload: dict) -> dict:
         "reply": reply,
         "needs_manual": bool(reasons),
         "manual_reasons": reasons,
+        "notes": notes,
         "sources": {
             "kb": [
                 {

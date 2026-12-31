@@ -23,9 +23,25 @@ CREATE TABLE IF NOT EXISTS tickets (
     manual_reasons TEXT NOT NULL,
     fields_json    TEXT NOT NULL,
     reply          TEXT NOT NULL,
+    notes_json     TEXT NOT NULL DEFAULT '[]',
     created_at     TEXT NOT NULL DEFAULT (datetime('now'))
 );
 """
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    """Добавить новые колонки в базу, созданную до их появления.
+
+    `CREATE TABLE IF NOT EXISTS` не меняет существующую таблицу, поэтому
+    схему доводим вручную. Пометки (`notes_json`) появились после первого
+    прогона — без этого старые базы падали бы на INSERT.
+    """
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(tickets)")}
+    if "notes_json" not in columns:
+        conn.execute(
+            "ALTER TABLE tickets ADD COLUMN notes_json TEXT NOT NULL DEFAULT '[]'"
+        )
+        conn.commit()
 
 
 def connect(db_path: Path) -> sqlite3.Connection:
@@ -33,6 +49,7 @@ def connect(db_path: Path) -> sqlite3.Connection:
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
+    _migrate(conn)
     return conn
 
 
@@ -42,8 +59,8 @@ def save_ticket(conn: sqlite3.Connection, result: dict) -> int | None:
         """
         INSERT OR IGNORE INTO tickets
             (dedupe_key, source, ticket_type, confidence,
-             needs_manual, manual_reasons, fields_json, reply)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+             needs_manual, manual_reasons, fields_json, reply, notes_json)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             result["dedupe_key"],
@@ -54,6 +71,7 @@ def save_ticket(conn: sqlite3.Connection, result: dict) -> int | None:
             json.dumps(result["manual_reasons"], ensure_ascii=False),
             json.dumps(result["fields"], ensure_ascii=False),
             result["reply"],
+            json.dumps(result.get("notes") or [], ensure_ascii=False),
         ),
     )
     conn.commit()
@@ -75,6 +93,7 @@ def format_reply(
     needs_manual: bool,
     manual_reasons: list[str],
     reply: str,
+    notes: list[str] | None = None,
     created_at: str | None = None,
 ) -> str:
     """Текст файла ответа: шапка для человека + сам ответ клиенту.
@@ -84,12 +103,14 @@ def format_reply(
     """
     stamp = created_at or datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     reasons = "; ".join(manual_reasons) if manual_reasons else "—"
+    notes_text = "; ".join(notes) if notes else "—"
     return (
         f"Заявка #{ticket_id}\n"
         f"Источник: {source}\n"
         f"Тип: {ticket_type} · уверенность {confidence:.2f}\n"
         f"Ручная проверка: {'да' if needs_manual else 'нет'}\n"
         f"Причины: {reasons}\n"
+        f"Пометки: {notes_text}\n"
         f"Обработано: {stamp}\n"
         f"\n---\n\n"
         f"{reply.strip()}\n"
@@ -113,6 +134,7 @@ def save_reply(reply_dir: Path, ticket_id: int, result: dict) -> Path:
             needs_manual=result["needs_manual"],
             manual_reasons=result["manual_reasons"],
             reply=result["reply"],
+            notes=result.get("notes"),
         ),
         encoding="utf-8",
     )

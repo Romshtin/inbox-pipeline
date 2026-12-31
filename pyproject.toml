@@ -18,6 +18,10 @@ dependencies = [
     "faiss-cpu>=1.8",
     "pydantic>=2.7,<3.0",
     "pydantic-settings>=2.2,<3.0",
+    # Относительные даты («два дня назад», «неделю назад»). Русские
+    # порядковые формы («12-ого», «двенадцатое декабря») разбирает dates.py:
+    # dateparser их не понимает. См. комментарий в dates.py.
+    "dateparser>=1.2",
 ]
 
 [project.optional-dependencies]

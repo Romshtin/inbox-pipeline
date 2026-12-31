@@ -63,6 +63,7 @@ def main() -> int:
                 "text": message.text,
                 "source": message.source,
                 "dedupe_key": message.dedupe_key,
+                "received": message.received,
             }
         )
         elapsed = time.perf_counter() - started

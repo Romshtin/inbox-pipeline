@@ -63,6 +63,7 @@ def _process(folder: Path, limit: int | None, batch: bool) -> int:
             "dedupe_key": message.dedupe_key,
             "sender": message.sender,
             "attachments": list(message.attachments),
+            "received": message.received,
         }
         for message in messages
     ]
@@ -101,6 +102,8 @@ def _process(folder: Path, limit: int | None, batch: bool) -> int:
         print(f"  поля:        {result['fields']}")
         print(f"  на проверку: {'да' if result['needs_manual'] else 'нет'}"
               f" {result['manual_reasons'] or ''}")
+        if result.get("notes"):
+            print(f"  пометки:     {'; '.join(result['notes'])}")
 
         sources = result.get("sources") or {}
         kb = sources.get("kb") or []

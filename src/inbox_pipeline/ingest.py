@@ -12,6 +12,7 @@ import hashlib
 import re
 from dataclasses import dataclass
 from email import message_from_bytes, policy
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 _WS_RX = re.compile(r"[ \t\u00a0]+")
@@ -37,6 +38,10 @@ class IncomingMessage:
     sender: str
     body: str
     attachments: tuple[str, ...] = ()  # имена вложений, без содержимого
+    # Дата получения письма (заголовок Date), ISO: ГГГГ-ММ-ДД.
+    # Нужна модели и парсеру дат: «12 декабря» без года человек понимает
+    # относительно даты письма, а у модели календаря нет.
+    received: str = ""
 
     @property
     def text(self) -> str:
@@ -65,6 +70,17 @@ def _extract_body(msg) -> str:  # noqa: ANN001 — email.message.Message
         return ""
 
 
+def _received(msg) -> str:  # noqa: ANN001 — email.message.Message
+    """Дата письма из заголовка Date в виде ГГГГ-ММ-ДД (или пусто)."""
+    raw = msg.get("Date")
+    if not raw:
+        return ""
+    try:
+        return parsedate_to_datetime(str(raw)).date().isoformat()
+    except (TypeError, ValueError):
+        return ""
+
+
 def _extract_attachments(msg) -> tuple[str, ...]:  # noqa: ANN001
     """Имена вложений. Содержимое не читаем: проверять файлы должен человек."""
     names: list[str] = []
@@ -87,6 +103,7 @@ def read_message(path: Path) -> IncomingMessage:
             sender=_clean(str(msg.get("From", "") or "")),
             body=_clean(_extract_body(msg)),
             attachments=_extract_attachments(msg),
+            received=_received(msg),
         )
 
     text = raw.decode("utf-8", errors="replace")

@@ -16,3 +16,7 @@
 {"file": "inbox/claim_no_policy.eml", "expect_type": "claim", "expect_policy": null, "expect_manual": true, "expect_fields": {"event_type": "затопление"}}
 {"file": "inbox/beneficiary_question.eml", "expect_type": "policy", "expect_policy": "ПГ-770021", "expect_manual": false}
 {"file": "inbox/osago_claim_2.eml", "expect_type": "claim", "expect_policy": "ПГ-330915", "expect_manual": false, "expect_fields": {"event_type": "дтп"}}
+{"file": "inbox/word_date_theft.eml", "expect_type": "claim", "expect_policy": "ПГ-509113", "expect_manual": false, "expect_fields": {"event_type": "кража", "event_date": "2026-12-12"}}
+{"file": "inbox/date_no_year_claim.eml", "expect_type": "claim", "expect_policy": "ПГ-201188", "expect_manual": null, "expect_fields": {"event_type": "затопление", "event_date": "2026-12-28"}}
+{"file": "inbox/short_date_claim.eml", "expect_type": "claim", "expect_policy": "ПГ-330915", "expect_manual": null, "expect_fields": {"event_type": "дтп", "event_date": "2026-12-19"}}
+{"file": "inbox/spelled_date_claim.eml", "expect_type": "claim", "expect_policy": "ПГ-412908", "expect_manual": null, "expect_fields": {"event_type": "пожар", "event_date": "2026-12-12"}}
